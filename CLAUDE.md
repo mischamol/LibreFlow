@@ -166,7 +166,9 @@ are in `CLAUDE.local.md`, which is not in git.
   Analysis advice uses the same history baseline (`analyse()` → `block` = best 8-week avg of 2 years, `experienced` =
   ≥ 12 of 24 months with ≥ 4 activities): load ratio and weekly jump compare with max(4-week avg, block) for
   experienced runners ("Back to your usual volume" when the plain ratio > 1.3 but vs. block ≤ 1.3), and the long-run
-  share uses max(4-week avg, min(block, 2× 4-week avg)). Checked on the user's data: 47.3 km vs block 42.1 → 1.12. `analyse()` builds weeks
+  share compares the longest run of 4 weeks with `usualWeekOf()` (in `trainingSignals` as `usual`), the same week the plan
+  starts from (max of 4-week avg, `resume`, `fromLast`); the advice names the share, the usual week, its origin and
+  the distance that stays below 40%. Checked on the user's data: 47.3 km vs block 42.1 → 1.12. `analyse()` builds weeks
   with calendar days keyed by `ymdStr` (the old ms stepping lost weeks around DST: ~95 km/year in a test).
   Every Analysis advice shows "Based on: [n]" (`SRC_OF` maps titles to `PLAN_SRC` keys plus an optional note; list in
   the Advice card's Sources). Every rule has a source, rules of thumb too (the note says when the exact limit is

@@ -91,6 +91,8 @@ always reach the same conclusion. Distances count **running only**; other sports
 | Break | longest gap between activities in the last 7 weeks |
 | Efficiency drop | metres per heartbeat of the last 2 weeks more than 5% below the 8 weeks before (at least 2 runs) |
 | Form | fitness/fatigue/form from the model above (when fitness > 5) |
+| Usual week | the highest of the chronic load, 70% of weeks 5–8 after a short break (experienced runners whose 4-week average fell below 1/1.2 of weeks 5–8) and the last 7 days (experienced runners up to the block, others at most 1.3× the chronic load). The plan starts from it; the long-run advice compares with it |
+| Longest run | the longest run of the last 4 weeks |
 
 Why the block: for someone with a training history, a week back at a volume they sustained before is not a
 dangerous spike, even when a break pulled the 4-week average down. Week-to-week changes in distance were not linked
@@ -110,7 +112,7 @@ Each advice item in the app shows *Based on: [n]*, with a note when the exact li
 | **Easy week** | Load ratio < 0.7 (with more than 5 km/week) | [9], [10] |
 | **Load in balance** | Load ratio 0.7–1.3 | [9], [10] |
 | **Big jump in weekly volume** | Last full week more than 25% above the 4 weeks before (or above the block for experienced runners) | [7], [8], [6] |
-| **Long run relatively heavy** | Longest run of 4 weeks > 12 km and more than 40% of the usual week (for experienced runners the usual week is at most the block, at most 2× the 4-week average). Daniels advises 25–30%; 40% is a rule of thumb | [1], [6] |
+| **Long run relatively heavy** | Longest run of 4 weeks > 12 km and more than 40% of the usual week (section 2), the week the plan starts from, so rest days after a break do not keep the warning on for 4 weeks. Shows the share, the usual week and where it comes from, and the distance that stays below 40%. Daniels advises 25–30%; 40% is a rule of thumb | [1], [6] |
 | **Few truly easy sessions** / **Good intensity distribution** / **Intensity** | Easy share of running time in 8 weeks below 65% / at least 75% / in between (with more than 3 hours of data) | [2], [3], [4] |
 | **Aerobic fitness rising / stable** / **Efficiency dropping** | Metres per heartbeat of the last 8 weeks vs. the 6 months before: > +3% / in between / < −4% | [12] |
 | **Fatigue signal** | Efficiency drop (section 2) | [12] |
@@ -158,7 +160,7 @@ run, so the training of the last weeks can sink in [5], [9]. The taper keeps int
 down 40–60%, the approach with the largest performance gain in a meta-analysis [11].
 
 ### Weekly distance
-- **Start**: the highest of your 4-week average, last week's distance (experienced runners up to their block, others
+- **Start**: the usual week (section 2): the highest of your 4-week average, last week's distance (experienced runners up to their block, others
   at most 30% above the 4-week average) [13], [7], and – after a short break – 70% of the volume before the break
   (experienced runners whose 4-week average fell below 1/1.2 of weeks 5–8) [15], [14]. A complete beginner starts at
   about 8 km/week.

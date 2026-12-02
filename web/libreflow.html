@@ -820,6 +820,16 @@ function formSeries(until){   // Banister fitness/fatigue from TRIMP of all acti
   }
   return load;
 }
+// the 'usual week' a runner continues from, shared by the running plan (its starting volume) and the long-run advice:
+// the highest of the 4-week average, ~70% of the volume before a short break (experienced runners: most fitness is
+// still there after a few weeks off, Coyle 1984, Mujika 2000) and the last 7 days (experienced runners up to their
+// best 8-week block, others at most 30% above the 4-week average)
+function usualWeekOf({chronic, prior, acute, block, experienced}){
+  const resume = experienced && prior > chronic * 1.2 ? .7 * prior : 0;
+  const fromLast = experienced ? Math.min(acute, block) : Math.min(acute, chronic * 1.3);
+  return {resume, fromLast, km: Math.max(chronic, resume, fromLast)};
+}
+
 function trainingSignals(list, asOf){
   const before = list.filter(r => r.date < asOf);
   const span = (d0, d1) => before.filter(r => r.date >= asOf - d1*DAY && r.date < asOf - d0*DAY);
@@ -854,8 +864,11 @@ function trainingSignals(list, asOf){
   // fitness / fatigue / form (all sports)
   const L = formSeries(asOf).at(-1);
   const form = L && L.ctl > 5 ? {ctl: L.ctl, atl: L.atl, tsb: L.tsb, r: L.tsb / L.ctl} : null;
-  return {acute, chronic, block, blockEnd, activeMonths, experienced, histBase, base, ratio, plainRatio, gap49,
-    effNow, effBase, nEff, effDrop, form, daysSince: last ? (asOf - last.date) / DAY : null};
+  // the usual week (as the running plan starts from it) and the longest activity of the last 4 weeks
+  const prior = km(span(28, 56)) / 4, usual = usualWeekOf({chronic, prior, acute, block, experienced});
+  const longest = span(0, 28).reduce((m, r) => !m || r.km > m.km ? r : m, null);
+  return {acute, chronic, prior, block, blockEnd, activeMonths, experienced, histBase, base, ratio, plainRatio, gap49,
+    effNow, effBase, nEff, effDrop, form, usual, longest, daysSince: last ? (asOf - last.date) / DAY : null};
 }
 
 function analyse(runs){
@@ -933,8 +946,6 @@ function analyse(runs){
   const full = weeks.slice(0, -1).map(w => ({start: w.start, km: lwk.get(ymdStr(w.start)) || 0}));   // leave out the last (possibly incomplete) week as 'last week'
   const lastW = full[full.length-1], prev4 = full.slice(-5,-1);
   const prev4avg = prev4.length ? prev4.reduce((a,w)=>a+w.km,0)/prev4.length : null;
-  const lIn = days => lr.filter(r => r.date >= refEnd - days*DAY && r.date < refEnd);
-  const longest4 = Math.max(0, ...lIn(28).map(r=>r.km)), loadKm4w = lIn(28).reduce((a,r)=>a+r.km,0);
   // history, as in the running plan: the best 8-week average of the last 2 years and how regularly there was activity.
   // For someone with a history, a week within what they sustained before is no spike, even when a recent break
   // pulls the 4-week average down (Frandsen 2025: week-to-week changes were not linked to injuries; Impellizzeri 2020)
@@ -944,7 +955,7 @@ function analyse(runs){
   const block = sig.block, experienced = sig.experienced;
 
   return {runs, ref, refEnd, weeks, years, monthArr, seasonAvg, quarters:[...quarters.values()], curVdot, bestRecent: recentV[0],
-    acute, chronic, acwr, block, experienced, sig, z8, zTot, effNow, effPrev, effYearAgo, last12, maxGap, streak, lastW, prev4avg, longest4, loadKm4w, loadRunning: lr === runOnly,
+    acute, chronic, acwr, block, experienced, sig, z8, zTot, effNow, effPrev, effYearAgo, last12, maxGap, streak, lastW, prev4avg, loadRunning: lr === runOnly,
     km4w: kmIn(28), km12w: kmIn(84), ...deepAnalyse(runs, ref, refEnd, monthArr, inLast)};
 }
 
@@ -1022,10 +1033,19 @@ function renderAdvice(A){
     if (ch > 0.25 && usual(A.lastW.km)) { /* back to a level sustained before: covered by the load advice above */ }
     else if (ch > 0.25) add('warn','Big jump in weekly volume', `Last week ${fmtNum(A.lastW.km,1)} km${ofRun}, ${fmtNum(ch*100)}% above ${prevBase > A.prev4avg ? `the ${fmtNum(prevBase,0)} km/week you sustained before` : 'the average of the 4 weeks before'}. Keep increases around 10%.`);
   }
-  const lk = A.loadKm4w / 4, usualWeekKm = A.experienced ? Math.max(lk, Math.min(A.block, lk * 2)) : lk;   // a break does not make the long run 'heavy'
+  // long run vs. the usual week, the same week the running plan starts from (usualWeekOf): after a break that week is
+  // what you run again, not the 4-week average with the rest days in it
   const ln = A.loadRunning ? 'run' : noun(false);   // distance advice counts running only (see analyse)
-  if (lk > 0 && A.longest4 / usualWeekKm > 0.4 && A.longest4 > 12)
-    add('warn', `Long ${ln} relatively heavy`, `Your longest ${ln} (${fmtNum(A.longest4,1)} km) is more than 40% of your average weekly volume. More short easy km during the week makes the long ${ln} safer.`);
+  const U = A.sig.usual, L = A.sig.longest;
+  if (U.km > 0 && L && L.km > 12 && L.km / U.km > 0.4){
+    const why = U.km === U.fromLast && U.fromLast > A.sig.chronic + .5
+        ? `your last 7 days (${fmtNum(A.sig.acute, 1)} km${U.fromLast < A.sig.acute - .5 ? `, counted as ${fmtNum(U.fromLast, 0)} km` : ''}; the 4-week average is ${fmtNum(A.sig.chronic, 1)} km)`
+      : U.km === U.resume && U.resume > A.sig.chronic + .5
+        ? `70% of the ${fmtNum(A.sig.prior, 1)} km/week you ran before your break (the 4-week average is ${fmtNum(A.sig.chronic, 1)} km)`
+      : `your average of the last 4 weeks`;
+    add('warn', `Long ${ln} relatively heavy`, `Your longest ${ln} of the last 4 weeks, ${fmtNum(L.km, 1)} km on ${fmtDate(L.date)}, is ${fmtNum(L.km / U.km * 100)}% of your usual week of ${fmtNum(U.km, 1)} km: ${why}. ` +
+      `Above 40% one ${ln} carries much of the week; at this volume up to ${fmtNum(U.km * .4, 1)} km stays below it. More short easy km during the week makes the long ${ln} safer, and the warning goes away as your weekly distance grows or after ${fmtDate(addDays(dayStart(L.date), 28))}.`);
+  }
   if (A.zTot > 3*3600){
     const easy = A.z8[0]/A.zTot, mid = A.z8[1]/A.zTot;
     if (easy < 0.65) add('warn','Few truly easy sessions', `Only ${fmtNum(easy*100)}% of your running time (8 wk) was easy (below ${P.aet} bpm), ${fmtNum(mid*100)}% moderate. Most endurance runners improve best with ~75–80% easy and a few targeted hard sessions.`);
@@ -1793,12 +1813,10 @@ function buildPlan(now){
   const exp = mWeek.experienced, block = mWeek.block;
   // after a short break an experienced runner resumes at ~70% of the volume before it, not at the (halved) 4-week
   // average: most of the fitness is still there after a few weeks off (Coyle 1984, Mujika 2000)
-  const resume = exp && mWeek.prior > mWeek.chronic * 1.2 ? .7 * mWeek.prior : 0;
   // last full week counts too: an experienced runner continues from it (up to the volume sustained before),
-  // anyone else from at most 30% above the 4-week average
+  // anyone else from at most 30% above the 4-week average. Same rule as the long-run advice (usualWeekOf).
   const lastWeek = mWeek.acute;
-  const fromLast = exp ? Math.min(lastWeek, block) : Math.min(lastWeek, mWeek.chronic * 1.3);
-  const base = Math.max(mWeek.chronic, resume, fromLast);
+  const {resume, fromLast, km: base} = usualWeekOf({chronic: mWeek.chronic, prior: mWeek.prior, acute: lastWeek, block, experienced: exp});
   if (fromLast > Math.max(mWeek.chronic, resume) + 1) reasons.push({t: `The plan continues from last week's ${fmtNum(lastWeek, 0)} km${fromLast < lastWeek - 1 ? ` (counted as ${fmtNum(fromLast, 0)} km)` : ''} rather than from your 4-week average of ${fmtNum(mWeek.chronic, 0)} km.`, src: ['VANPOPPEL2021', 'NIELSEN2014']});
   if (resume > mWeek.chronic && resume >= fromLast) reasons.push({t: `After your break the plan resumes at about 70% of the ${fmtNum(mWeek.prior, 0)} km/week you ran before it (${fmtNum(resume, 0)} km), not at your 4-week average of ${fmtNum(mWeek.chronic, 0)} km: a few weeks off cost only part of your fitness.`, src: ['COYLE1984', 'MUJIKA2000']});
   if (restart) reasons.push({t: `${Math.round(mNow.daysSince)} days without running: this week is easy only${resume > mWeek.chronic ? '' : ', and the volume starts from what you ran recently'}.`, src: ['NIELSEN2014']});
