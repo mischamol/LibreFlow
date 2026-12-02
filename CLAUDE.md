@@ -15,7 +15,9 @@ are in `CLAUDE.local.md`, which is not in git.
   signing settings): see `.gitignore`.
 - Watch access is read-only: only GET operations. Never write/delete on the watch.
   The sync notifications (INITIALIZE_SESSION/START_SYNC/STOP_SYNC/TERMINATE_SESSION, as in the Polar BLE SDK) are
-  approved by the user. Ask permission for any other message sent to the watch.
+  approved by the user, and so is setting the clock at every Sync (2 Dec 2026: queries SET_SYSTEM_TIME 1 (UTC,
+  trusted) and SET_LOCAL_TIME 3 (local + UTC offset in minutes), as the SDK's setLocalTime; GET_LOCAL_TIME 4 reads it
+  back; `PolarWatch.query/setTime/localTime`, `WatchSync.setClock`). Ask permission for any other message sent to the watch.
 - The watch's own "sync" button is meant for Polar Flow and makes the watch wait for Flow; with the app the user
   just taps Sync in the app (the paired watch is found via `retrieveConnectedPeripherals` or scanning).
 - Bluetooth commands of `web/polar_ble.py` on the Mac: Claude cannot run them (macOS TCC kills Python started by Claude).

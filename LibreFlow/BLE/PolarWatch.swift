@@ -397,6 +397,32 @@ final class PolarWatch: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
         _ = try await requestRaw(header + op, timeout: timeout)
     }
 
+    // MARK: queries (PbPFtpQuery, Polar BLE SDK BlePsFtpClient.query: the 2-byte header holds the id with bit 15 set)
+
+    func query(_ id: Int, _ params: [UInt8] = [], timeout: Double = 15) async throws -> [UInt8] {
+        let header: [UInt8] = [UInt8(id & 0xFF), UInt8(((id >> 8) & 0x7F) | 0x80)]
+        return try await requestRaw(header + params, timeout: timeout)
+    }
+
+    /// The watch clock (GET_LOCAL_TIME = 4, answer PbPFtpSetLocalTimeParams {1 date, 2 time, 3 UTC offset in minutes}).
+    func localTime() async throws -> Date? {
+        let m = PBMessage(try await query(4))
+        guard let d = m.msg(1), let t = m.msg(2) else { return nil }
+        var c = DateComponents(year: d.int(1), month: d.int(2), day: d.int(3), hour: t.int(1), minute: t.int(2), second: t.int(3))
+        c.nanosecond = t.int(4) * 1_000_000
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(secondsFromGMT: Int(Int32(truncatingIfNeeded: m.int(3))) * 60) ?? .gmt
+        return cal.date(from: c)
+    }
+
+    /// Set the watch clock to the phone's, as the Polar BLE SDK's setLocalTime does: SET_SYSTEM_TIME (1, UTC, trusted;
+    /// an error there is ignored) and then SET_LOCAL_TIME (3, local date and time plus the UTC offset in minutes).
+    func setTime(_ now: Date = Date()) async throws {
+        _ = try? await query(1, PB.dateAndTime(now, .gmt) + PB.vi(3, 1))
+        let offset = TimeZone.current.secondsFromGMT(for: now) / 60
+        _ = try await query(3, PB.dateAndTime(now, .current) + PB.int32(3, offset))
+    }
+
     /// List a folder: [(name, size)], folder names end with "/".
     func ls(_ path: String) async throws -> [(name: String, size: Int)] {
         let data = try await get(path.hasSuffix("/") ? path : path + "/")

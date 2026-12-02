@@ -112,8 +112,8 @@ All rules of the analysis and the plan, with their limits, explanation and links
 running and your pace zones for the fast parts. Earlier LibreFlow favorites are replaced.
 
 ### Your watch
-- **Sync** (top right on every screen; *Cancel* while it runs): reads new trainings, then makes the routes on the
-  watch match your check marks. The button at the top left of the tabs shows the **sync log**.
+- **Sync** (top right on every screen; *Cancel* while it runs): sets the watch's date and time to the phone's, reads
+  new trainings, then makes the routes on the watch match your check marks. The button at the top left of the tabs shows the **sync log**.
 - **Settings › Routes**: your routes on the phone – GPX files (from Komoot, Strava or another app) and routes made
   from your own runs (**+ › From a run…**) – each with a check mark. The next Sync puts the checked ones on the
   watch and removes the unchecked ones that LibreFlow put there. Rename with a long press. No route editor. On the
@@ -176,7 +176,8 @@ watch, delete data) and *About*.
 - Service `FEEE` with characteristics `FB005C51` (request/response), `FB005C52` (notifications from the watch),
   `FB005C53` (notifications to the watch). Pairing is required (otherwise "Insufficient Authentication").
 - Sync session as in the Polar BLE SDK: `INITIALIZE_SESSION (8)`, `START_SYNC (0)` … `STOP_SYNC (1, completed=true)`,
-  `TERMINATE_SESSION (9)` on `FB005C53`.
+  `TERMINATE_SESSION (9)` on `FB005C53`. The clock is set with the PSFTP queries `SET_SYSTEM_TIME (1)` and
+  `SET_LOCAL_TIME (3)`, and read back with `GET_LOCAL_TIME (4)`.
 - Trainings: `/U/0/<YYYYMMDD>/E/<HHMMSS>/` with `TSESS.BPB`, `00/BASE.BPB`, `00/STATS.BPB`, `00/SAMPLES.GZB`
   (1 s series), `00/ROUTE.GZB` (GPS). Decoding verified against the watch's own summary.
 - Writes (PSFTP PUT/REMOVE), each verified on the watch: favorites `/U/0/FAV/<nn>/` (`TST.BPB` + `ID.BPB`), routes

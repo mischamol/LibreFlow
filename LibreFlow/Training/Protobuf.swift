@@ -43,10 +43,21 @@ enum PB {
 
     /// PbSystemDateTime {1 date {y, m, d}, 2 time {h, m, s, ms}, 3 trusted}; ms only when trusted (as Polar writes it)
     static func dateTime(_ now: Date, trusted: Bool) -> [UInt8] {
-        let c = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute, .second, .nanosecond], from: now)
-        return ld(1, vi(1, c.year!) + vi(2, c.month!) + vi(3, c.day!))
-            + ld(2, vi(1, c.hour!) + vi(2, c.minute!) + vi(3, c.second!) + vi(4, trusted ? c.nanosecond! / 1_000_000 : 0)) + vi(3, trusted ? 1 : 0)
+        dateAndTime(now, .current, millis: trusted) + vi(3, trusted ? 1 : 0)
     }
+
+    /// PbDate {1 year, 2 month, 3 day} as field 1 and PbTime {1 hour, 2 minute, 3 seconds, 4 millis} as field 2,
+    /// for `now` in time zone `tz` (Gregorian calendar, whatever calendar the phone is set to)
+    static func dateAndTime(_ now: Date, _ tz: TimeZone, millis: Bool = true) -> [UInt8] {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = tz
+        let c = cal.dateComponents([.year, .month, .day, .hour, .minute, .second, .nanosecond], from: now)
+        return ld(1, vi(1, c.year!) + vi(2, c.month!) + vi(3, c.day!))
+            + ld(2, vi(1, c.hour!) + vi(2, c.minute!) + vi(3, c.second!) + vi(4, millis ? c.nanosecond! / 1_000_000 : 0))
+    }
+
+    /// int32 field: negative values as a 10-byte varint, as protobuf writes them
+    static func int32(_ f: Int, _ v: Int) -> [UInt8] { vi(f, UInt64(bitPattern: Int64(v))) }
 
     /// ID.BPB of a favorite: {1 id, 2 last modified, 3 created}
     static func favoriteIdFile(_ id: UInt64, now: Date = Date()) -> [UInt8] {
