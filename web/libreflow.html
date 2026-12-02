@@ -1038,13 +1038,27 @@ function renderAdvice(A){
   const ln = A.loadRunning ? 'run' : noun(false);   // distance advice counts running only (see analyse)
   const U = A.sig.usual, L = A.sig.longest;
   if (U.km > 0 && L && L.km > 12 && L.km / U.km > 0.4){
-    const why = U.km === U.fromLast && U.fromLast > A.sig.chronic + .5
-        ? `your last 7 days (${fmtNum(A.sig.acute, 1)} km${U.fromLast < A.sig.acute - .5 ? `, counted as ${fmtNum(U.fromLast, 0)} km` : ''}; the 4-week average is ${fmtNum(A.sig.chronic, 1)} km)`
-      : U.km === U.resume && U.resume > A.sig.chronic + .5
-        ? `70% of the ${fmtNum(A.sig.prior, 1)} km/week you ran before your break (the 4-week average is ${fmtNum(A.sig.chronic, 1)} km)`
-      : `your average of the last 4 weeks`;
-    add('warn', `Long ${ln} relatively heavy`, `Your longest ${ln} of the last 4 weeks, ${fmtNum(L.km, 1)} km on ${fmtDate(L.date)}, is ${fmtNum(L.km / U.km * 100)}% of your usual week of ${fmtNum(U.km, 1)} km: ${why}. ` +
-      `Above 40% one ${ln} carries much of the week; at this volume up to ${fmtNum(U.km * .4, 1)} km stays below it. More short easy km during the week makes the long ${ln} safer, and the warning goes away as your weekly distance grows or after ${fmtDate(addDays(dayStart(L.date), 28))}.`);
+    const g = A.sig, km1 = x => fmtNum(x, 1) + ' km';
+    // a note in plain words on how the usual week was worked out (the same week the running plan starts from)
+    let how;
+    if (U.km === U.fromLast && U.fromLast > g.chronic + .5){
+      how = `In the last 7 days you ran ${km1(g.acute)}. That is more than your average of the last 4 weeks (${km1(g.chronic)}), ` +
+        `which still includes quieter days, so your last 7 days count as your usual week.`;
+      if (U.fromLast < g.acute - .5) how += g.experienced
+        ? ` But a single big week does not raise what counts as normal: at most the ${km1(g.block)} a week you sustained over your best 8 weeks of the last 2 years${g.blockEnd ? ` (until ${fmtDate(g.blockEnd)})` : ''} counts. So your usual week is ${km1(U.fromLast)}, not ${km1(g.acute)}.`
+        : ` But without a long running history a sudden big week is not yet your normal, so it counts for at most 30% above your 4-week average: ${km1(U.fromLast)} instead of ${km1(g.acute)}.`;
+    } else if (U.km === U.resume && U.resume > g.chronic + .5){
+      how = `Your average of the last 4 weeks (${km1(g.chronic)}) is low because of a break. In the 4 weeks before that you ran ${km1(g.prior)} a week, ` +
+        `and a few weeks off cost only part of your fitness, so 70% of that (${km1(U.resume)}) counts as your usual week.`;
+    } else {
+      how = `Your usual week is your average of the last 4 weeks (${km1(g.chronic)}): your last 7 days (${km1(g.acute)}) were not higher` +
+        `${g.experienced && g.prior > g.chronic * 1.2 ? '' : ', and there was no break to correct for'}.`;
+    }
+    add('warn', `Long ${ln} relatively heavy`,
+      `Your longest ${ln} of the last 4 weeks was ${km1(L.km)} on ${fmtDate(L.date)}. That is ${fmtNum(L.km / U.km * 100)}% of your usual week of ${km1(U.km)}. ` +
+      `Above 40% a single ${ln} carries a large part of the week; at this weekly distance a long ${ln} of up to ${km1(U.km * .4)} stays below that. ` +
+      `More short easy km during the week makes the long ${ln} safer. The warning goes away as your weekly distance grows, or after ${fmtDate(addDays(dayStart(L.date), 28))} when this ${ln} is no longer in the last 4 weeks.` +
+      `<p class="hint" style="margin:6px 0 0"><b>How your usual week is worked out.</b> ${how} The running plan starts from the same week.</p>`);
   }
   if (A.zTot > 3*3600){
     const easy = A.z8[0]/A.zTot, mid = A.z8[1]/A.zTot;

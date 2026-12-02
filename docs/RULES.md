@@ -112,7 +112,7 @@ Each advice item in the app shows *Based on: [n]*, with a note when the exact li
 | **Easy week** | Load ratio < 0.7 (with more than 5 km/week) | [9], [10] |
 | **Load in balance** | Load ratio 0.7–1.3 | [9], [10] |
 | **Big jump in weekly volume** | Last full week more than 25% above the 4 weeks before (or above the block for experienced runners) | [7], [8], [6] |
-| **Long run relatively heavy** | Longest run of 4 weeks > 12 km and more than 40% of the usual week (section 2), the week the plan starts from, so rest days after a break do not keep the warning on for 4 weeks. Shows the share, the usual week and where it comes from, and the distance that stays below 40%. Daniels advises 25–30%; 40% is a rule of thumb | [1], [6] |
+| **Long run relatively heavy** | Longest run of 4 weeks > 12 km and more than 40% of the usual week (section 2), the week the plan starts from, so rest days after a break do not keep the warning on for 4 weeks. Shows the share, the usual week, the distance that stays below 40% and when the warning lapses; a note explains in plain words how the usual week was worked out. Daniels advises 25–30%; 40% is a rule of thumb | [1], [6] |
 | **Few truly easy sessions** / **Good intensity distribution** / **Intensity** | Easy share of running time in 8 weeks below 65% / at least 75% / in between (with more than 3 hours of data) | [2], [3], [4] |
 | **Aerobic fitness rising / stable** / **Efficiency dropping** | Metres per heartbeat of the last 8 weeks vs. the 6 months before: > +3% / in between / < −4% | [12] |
 | **Fatigue signal** | Efficiency drop (section 2) | [12] |
