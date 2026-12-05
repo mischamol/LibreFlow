@@ -1558,12 +1558,31 @@ function showRun(r){
   if (S && (S.hr || S.v)){
     const t = i => i*S.iv/60, ds = [];
     if (S.hr) ds.push({label:'heart rate', data:S.hr.map((y,i)=>({x:t(i), y})), borderColor:c1, pointRadius:0, borderWidth:1.5, yAxisID:'y'});
-    if (S.v) ds.push({label:'pace', data:S.v.map((y,i)=>({x:t(i), y: y > 30 ? 36000/y : null})), borderColor:c2, pointRadius:0, borderWidth:1.5, yAxisID:'y1', spanGaps:false});
+    // pace for running/walking/hiking, speed (km/h) for other sports; S.v is in 0.1 km/h, below 3 km/h counts as stopped
+    const pc = usesPace(r.sport), sp = pc ? 'pace' : 'speed';
+    const vy = S.v ? S.v.map(y => y > 30 ? (pc ? 36000/y : y/10) : null) : [];
+    // pace axis from this activity's own 5th–95th percentile plus a margin, so a slow walk or a fast race stays inside
+    // the chart; GPS spikes beyond that are clipped instead of squeezing the rest flat. Speed starts at 0.
+    const q = vy.filter(y => y != null).sort((a,b) => a-b), pq = f => q[Math.min(q.length-1, Math.floor(f*q.length))];
+    let lo = 0, hi, u;
+    if (q.length){
+      const a = pq(0.05), b = pq(0.95), m = Math.max(pc ? 20 : 2, (b - a) * 0.08);
+      // both ends on a whole tick step (30 s, 1, 2 or 5 min), so every pace tick is evenly spaced
+      u = pc ? [30, 60, 120, 300].find(x => (b - a + 2*m)/x <= 7) || 600 : 5;
+      if (pc) lo = Math.max(u, Math.floor((a - m)/u)*u);
+      hi = Math.ceil((b + m)/u)*u;
+    }
+    // stopped (as in Polar Flow): the line runs down to the x-axis, is absent while standing still and rises from the
+    // x-axis again when moving; for pace the x-axis is the slowest end (the axis is reversed), for speed it is 0
+    const floor = pc ? hi : 0, vd = vy.map((y,i) => ({x:t(i), y}));
+    for (let i = 0; i < vy.length; i++) if (vy[i] == null && (vy[i-1] != null || vy[i+1] != null) && i > 0 && i < vy.length-1
+        && vy.slice(0, i).some(y => y != null) && vy.slice(i+1).some(y => y != null)) vd[i] = {x:t(i), y:floor, stop:true};
+    if (S.v) ds.push({label:sp, data:vd, borderColor:c2, pointRadius:0, borderWidth:1.5, yAxisID:'y1', spanGaps:false});
     if (S.alt) ds.push({label:'altitude', data:S.alt.map((y,i)=>({x:t(i), y})), borderColor:c3+'88', backgroundColor:c3+'22', fill:true, pointRadius:0, borderWidth:1, yAxisID:'y2'});
     mkChart('cRun', {type:'line', data:{datasets:ds}, options:{plugins:{legend:{display:true}, tooltip:{callbacks:{
-        title:c=>`${Math.floor(c[0].raw.x)} min`, label:c=>c.dataset.label==='pace' ? `pace ${fmtPace(c.raw.y)} /km` : `${c.dataset.label} ${c.raw.y}`}}},
-      scales:{x:{type:'linear', title:{display:true, text:'minutes'}}, y:{position:'left', title:{display:true, text:'bpm'}},
-        y1:{position:'right', reverse:true, min:150, max:540, grid:{display:false}, ticks:{callback:v=>fmtPace(v)}}, y2:{display:false}}}});
+        title:c=>`${Math.floor(c[0].raw.x)} min`, label:c=>c.raw.stop ? 'stopped' : c.dataset.label==='pace' ? `pace ${fmtPace(c.raw.y)} /km` : c.dataset.label==='speed' ? `speed ${fmtNum(c.raw.y,1)} km/h` : `${c.dataset.label} ${c.raw.y}`}}},
+      scales:{x:{type:'linear', title:{display:true, text:'minutes'}}, y:{position:'left', min:0, title:{display:true, text:'bpm'}},
+        y1:{position:'right', reverse:pc, min:lo, max:hi, grid:{display:false}, title:{display:true, text: pc ? 'min/km' : 'km/h'}, ticks:{stepSize: pc ? u : undefined, callback:v=> pc ? fmtPace(v) : v}}, y2:{display:false}}}});
   } else { charts.cRun?.destroy(); delete charts.cRun; }
   $('#rdSplits').innerHTML = d?.splits?.length ? `<tr><th>Km</th><th>Time</th><th>Avg HR</th><th>Cadence</th></tr>` +
     d.splits.map((s,i) => `<tr><td>${i+1}</td><td>${fmtPace(s[0])}</td><td>${s[1]??'–'}</td><td>${s[2]??'–'}</td></tr>`).join('') : '<tr><td class="hint">No per-second data for this run.</td></tr>';
