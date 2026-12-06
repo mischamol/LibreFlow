@@ -19,7 +19,8 @@ are in `CLAUDE.local.md`, which is not in git.
   trusted) and SET_LOCAL_TIME 3 (local + UTC offset in minutes), as the SDK's setLocalTime; GET_LOCAL_TIME 4 reads it
   back; `PolarWatch.query/setTime/localTime`, `WatchSync.setClock`). Ask permission for any other message sent to the watch.
 - The watch's own "sync" button is meant for Polar Flow and makes the watch wait for Flow; with the app the user
-  just taps Sync in the app (the paired watch is found via `retrieveConnectedPeripherals` or scanning).
+  just taps Sync in the app (the paired watch is found via `retrieveConnectedPeripherals` or scanning; once `PolarWatch.savedIdentifier` is set, Sync
+  connects to that watch only and ignores other Polar devices nearby, Settings › Forget paired watch to switch).
 - Bluetooth commands of `web/polar_ble.py` on the Mac: Claude cannot run them (macOS TCC kills Python started by Claude).
   The user runs them in their own zsh terminal; never give a `!` prefix (zsh history expansion once emptied files via `tee`).
 

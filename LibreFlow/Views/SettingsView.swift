@@ -105,7 +105,7 @@ struct SettingsView: View {
                     Button("Delete analysis data", role: .destructive) { confirmClear = true }
                     Button("Delete all data in this app", role: .destructive) { confirmDelete = true }
                 } header: { Text("Reset") } footer: {
-                    Text("To remove the pairing completely, also remove the iPhone on the watch and in iOS Settings › Bluetooth. All data stays on this iPhone (in the app's folder, also visible in the Files app): no account, no cloud, no tracking.")
+                    Text("Sync only connects to your paired watch and ignores other Polar watches nearby; forget it to switch to another watch. To remove the pairing completely, also remove the iPhone on the watch and in iOS Settings › Bluetooth. All data stays on this iPhone (in the app's folder, also visible in the Files app): no account, no cloud, no tracking.")
                 }
 
                 Section {

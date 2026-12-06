@@ -89,6 +89,8 @@ final class PolarWatch: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
     private var writeReadyWaiter: CheckedContinuation<Void, Never>?
     private var writeAckWaiter: CheckedContinuation<Void, Error>?
     private var nameFilter = "polar"
+    private var ignored = Set<UUID>()   // other Polar devices seen while looking for the known watch (logged once)
+    private func isPolar(_ name: String?) -> Bool { let n = (name ?? "").lowercased(); return n.contains(nameFilter) || n.contains("polar") }
 
     var log: (String) -> Void = { _ in }
     private(set) var deviceName: String?
@@ -124,16 +126,19 @@ final class PolarWatch: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
         try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, Error>) in
             queue.async {
                 self.connectWaiter = c
+                self.ignored = []
+                let known = Self.savedIdentifier
                 // 1. A watch paired with this iPhone (e.g. via Polar Flow) is often kept connected by iOS itself and
-                //    then does not advertise: pick it up from the system's connected peripherals.
+                //    then does not advertise: pick it up from the system's connected peripherals. Once a watch is
+                //    known (savedIdentifier), only that one: never another Polar device nearby.
                 let connected = self.central.retrieveConnectedPeripherals(withServices: [Self.service, CBUUID(string: "180D"), CBUUID(string: "180A")])
                 self.log("Already connected to this iPhone: \(connected.map { $0.name ?? "?" }.joined(separator: ", ").ifEmpty("none"))")
-                if let p = connected.first(where: { ($0.name ?? "").lowercased().contains(self.nameFilter) || ($0.name ?? "").lowercased().contains("polar") }) {
+                if let p = connected.first(where: { known != nil ? $0.identifier == known : self.isPolar($0.name) }) {
                     self.peripheral = p
                     p.delegate = self
                     self.central.connect(p)
                 // 2. A watch this app used before: iOS connects as soon as it advertises.
-                } else if let id = Self.savedIdentifier, let p = self.central.retrievePeripherals(withIdentifiers: [id]).first {
+                } else if let id = known, let p = self.central.retrievePeripherals(withIdentifiers: [id]).first {
                     self.peripheral = p
                     p.delegate = self
                     self.central.connect(p)
@@ -205,7 +210,12 @@ final class PolarWatch: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
 
     func centralManager(_ c: CBCentralManager, didDiscover p: CBPeripheral, advertisementData: [String: Any], rssi: NSNumber) {
         let name = (p.name ?? advertisementData[CBAdvertisementDataLocalNameKey] as? String ?? "").lowercased()
-        guard connectWaiter != nil, name.contains(nameFilter) || name.contains("polar") else { return }
+        guard connectWaiter != nil, isPolar(name) else { return }
+        // a watch is known: ignore every other Polar device nearby (Settings › Forget paired watch to switch watches)
+        if let known = Self.savedIdentifier, p.identifier != known {
+            if ignored.insert(p.identifier).inserted { log("Ignored \(p.name ?? name): not your paired watch (to switch watches: Settings › Forget paired watch).") }
+            return
+        }
         if let cur = peripheral, cur.identifier == p.identifier, cur.state != .disconnected { return }   // already connecting
         log("Found \(p.name ?? name) advertising (RSSI \(rssi)).")
         if let cur = peripheral, cur.identifier != p.identifier { c.cancelPeripheralConnection(cur) }
