@@ -78,12 +78,13 @@ first 10 minutes. Below 5% is the usual target for long easy runs, a coaching gu
 ## 2. Shared training signals
 
 The Analysis advice and the Running Plan use **the same function** for these signals, computed at the same
-moment (the end of today; Analysis uses its last activity day when your data is more than 28 days old). So they
+moment (now: "the last 7 days" are the 7 × 24 hours before this moment, so last Sunday's long run still counts on
+Sunday morning; Analysis uses the end of its last activity day when your data is more than 28 days old). So they
 always reach the same conclusion. Distances count **running only**; other sports count through fitness and fatigue.
 
 | Signal | Definition |
 |---|---|
-| Acute load | km in the last 7 days |
+| Acute load | km in the last 7 days (rolling, up to now) |
 | Chronic load | average km per week over the last 4 weeks |
 | Block | the best 8-week average km per week of the last 2 years (calendar weeks) |
 | Experienced | at least 12 of the last 24 months with 4 or more activities |

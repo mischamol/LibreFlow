@@ -949,9 +949,10 @@ function analyse(runs){
   // history, as in the running plan: the best 8-week average of the last 2 years and how regularly there was activity.
   // For someone with a history, a week within what they sustained before is no spike, even when a recent break
   // pulls the 4-week average down (Frandsen 2025: week-to-week changes were not linked to injuries; Impellizzeri 2020)
-  // shared with the running plan, at the same moment (the end of today) unless the data is old (then: at its last day)
-  const tomorrow = addDays(dayStart(new Date()), 1);
-  const sig = trainingSignals(lr, tomorrow - refEnd <= 28*DAY ? tomorrow : refEnd);
+  // shared with the running plan, at the same moment (now: the last 7 days are the 7 × 24 hours before this moment, so
+  // last Sunday's long run still counts on Sunday morning) unless the data is old (then: at the end of its last day)
+  const now = new Date();
+  const sig = trainingSignals(lr, now - refEnd <= 28*DAY ? now : refEnd);
   const block = sig.block, experienced = sig.experienced;
 
   return {runs, ref, refEnd, weeks, years, monthArr, seasonAvg, quarters:[...quarters.values()], curVdot, bestRecent: recentV[0],
@@ -1324,7 +1325,9 @@ function renderShoes(){
 function renderRunShoe(r){   // shoes are shown, not edited, here (Edit… changes them); hidden for sports without shoes
   const g = shoeSport(r.sport) ? shoeOf(r) : null;
   $('#rdShoeRow').classList.toggle('hidden', !shoeSport(r.sport) || !GEAR.length);
-  $('#rdShoeRow').innerHTML = `Shoes: <b>${g ? escH(shoeName(g)) : 'none'}</b>${sessionKey(r) in ASSIGN ? '' : ' (automatic)'}`;
+  const km = g ? shoeStats().get(g.id)?.km : null;   // the pair's total so far, as in Settings › Shoes
+  $('#rdShoeRow').innerHTML = `Shoes: <b>${g ? escH(shoeName(g)) : 'none'}</b>${sessionKey(r) in ASSIGN ? '' : ' (automatic)'}` +
+    (km != null ? ` · ${fmtNum(km)} km in total` : '');
 }
 function shoesChanged(){ saveStore(); renderShoes(); if (ALL.length) refresh(); }
 
@@ -1807,7 +1810,7 @@ function buildPlan(now){
   const g = PLAN.goal, G = goalSpec(g), today = dayStart(now), race = ymdDate(g.date);
   const wk0 = monday(today), raceWk = monday(race), created = new Date(PLAN.created);
   const nWeeks = weekNo(today, race) + 1;
-  const mWeek = planMetrics(wk0), mNow = planMetrics(new Date(today.getTime() + DAY));
+  const mWeek = planMetrics(wk0), mNow = planMetrics(now);   // now: the same rolling 7 / 28 days as the Analysis
   selfReport(mWeek, wk0); selfReport(mNow, today);
   // no recent fitness estimate: fall back on the best of the last 2 years minus ~7% for detraining
   if (!mNow.V && mNow.histV){ mNow.V = mNow.histV * .93; mNow.vEstimated = true; }
@@ -1822,7 +1825,7 @@ function buildPlan(now){
   // flags from the most recent days (they change the rest of this week)
   // the same signals as the Analysis advice (trainingSignals): load vs the higher of the 4-week average and what was
   // sustained before, short-term efficiency drop, and the fitness/fatigue model
-  const sig = trainingSignals(ALL.filter(x => isRunSport(x.sport)), addDays(today, 1));
+  const sig = trainingSignals(ALL.filter(x => isRunSport(x.sport)), now);
   const acwr = sig.ratio;
   const spike = sig.ratio != null && sig.ratio > 1.3 && sig.acute > 15;
   const usualWeek = !spike && sig.histBase && sig.plainRatio > 1.3 && sig.acute > 15;

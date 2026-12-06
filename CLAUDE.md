@@ -157,7 +157,7 @@ are in `CLAUDE.local.md`, which is not in git.
   has a "Why" with numbered sources (`PLAN_SRC`). App tab 4 = page view `plan`.
   **Plan and Analysis must always use the same rules**: both take their signals from `trainingSignals(list, asOf)`
   (acute/chronic, block, experienced, load ratio vs max(4-week avg, block), gap49, effDrop, Banister form via
-  `formSeries`) at the same moment (end of today; Analysis falls back to its last activity day when the data is > 28
+  `formSeries`) at the same moment (now, rolling 7/28 days, so last Sunday's run counts on Sunday morning; Analysis falls back to the end of its last activity day when the data is > 28
   days old). Distance-based load advice (ratio, weekly jump, long-run share) counts running only, also under
   "All activities" (`analyse()` → `lr`; another sport only when no running is selected); other sports count via the
   heart-rate based form (all sports). The plan's flags: spike = ratio > 1.3, fatigue = effDrop or form < −40% (break-nuanced text). Change a
