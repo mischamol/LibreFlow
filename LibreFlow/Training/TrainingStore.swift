@@ -70,7 +70,7 @@ final class TrainingStore {
 
     /// Bump when the decoder learns new fields: watch trainings are then decoded again from the raw files on the
     /// phone and handed to the analysis page once more (the newest import wins there). 2 = running index + max speed.
-    static let sessionFormat = 3   // 3 = GPS route included (for the route view and the raw data)
+    static let sessionFormat = 4   // 3 = GPS route included (for the route view and the raw data), 4 = pauses
     func upgradeSessionsIfNeeded() {
         let key = "sessionFormat"
         guard UserDefaults.standard.integer(forKey: key) < Self.sessionFormat else { return }

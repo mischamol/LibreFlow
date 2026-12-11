@@ -93,7 +93,7 @@ struct SettingsView: View {
                     }
                     if !model.pageStatus.isEmpty { Text(model.pageStatus).font(.footnote).foregroundStyle(.secondary) }
                 } header: { Text("Your data") } footer: {
-                    Text("A backup is a ZIP with all your activities (summary, per-second data and routes), shoes, plan and zones. Import accepts the Polar export ZIP (account.polar.com › Download your data), a backup, or training-session JSON files; imports are added, duplicates skipped. \(s.isDemo ? "Showing demo data (not saved)." : "\(s.count) activities in the analysis.")")
+                    Text("A backup is a ZIP with all your activities (summary, per-second data and routes), shoes, plan and zones. Import accepts the Polar export ZIP (account.polar.com › Download your data), the Strava export ZIP (strava.com › Settings › My Account › Download or Delete Your Account), a backup, or training-session JSON files; imports are added, duplicates skipped, and Polar data wins where a Strava activity overlaps. \(s.isDemo ? "Showing demo data (not saved)." : "\(s.count) activities in the analysis.")")
                 }
 
                 Section {

@@ -35,6 +35,10 @@ are in `CLAUDE.local.md`, which is not in git.
   translations {1 lang, 2 name}; no English entry). Verified ids: 1 running, 2 cycling, 3 walking, 5 mountain biking,
   7 downhill skiing, 11 hiking, 15 strength training, 16 other outdoor, 23 swimming, 27 trail running, 64 body & mind,
   82 multisport, 83 other indoor, 126 core, 127 mobility static. Other ids (e.g. 38) are shown as "unknown".
+- Pauses: `SAMPLES.GZB` field 30 `pause_times` {1 start, 2 duration} (PbDuration); start counts recording time (= sample
+  index × interval, ~1 sample lost per pause), no samples while paused; BASE duration (field 2) excludes pauses and the
+  last pause starts there (the stop). Both decoders emit `samples.pauses` [[start, dur]]; the Flow export has `exercise.pauseTimes`
+  {startTime, endTime} in the same recording-time frame (`flowPauses`; stopTime − startTime = duration without pauses); best efforts add the pause time (`deepMetrics`); `sessionFormat` 4 re-decodes watch trainings once so existing records are recomputed.
 - Max speed (Flow's "max pace"): `00/STATS.BPB` field 2 {1 avg, 2 max} km/h; Flow `statistics SPEED max`.
 - Favorites (read-only research, 23 Nov 2026): `/U/0/FAV/<nn>/TST.BPB` = `PbTrainingSessionTarget` (cmaion
   `training_session_target.proto`: 2 name, 6 exercise_target {1 type, 2 sport, 4 phases, 5 route id}) and `ID.BPB` =
@@ -85,6 +89,13 @@ are in `CLAUDE.local.md`, which is not in git.
   removes our routes.
   Writing (PSFTP PUT) is possible (SDK `PolarBleLowLevelApi.writeFile`) but NOT allowed without the user's explicit OK.
 - Known caveats: altitude looks uncalibrated; BASE field 11 (~20 m) may be ascent or descent, not verified.
+- Strava export import (`importStrava`, page): ZIP with activities.csv (start in UTC "Dec 6, 2026, 8:00:23 AM",
+  Elapsed Time, Distance (2nd column = m), Activity Type/Name, Filename) + activities/*.gpx|tcx|fit.gz (gunzip via
+  DecompressionStream; regex GPX/TCX parsing, minimal FIT reader for record messages). Strava strips heart rate from
+  all of it. Each activity → training-session JSON (`stravaSession`, 1 s series over recording time, gaps > 60 s =
+  pauses, distance scaled to Strava's total, `source: 'Strava export'` → session `src: 'strava'`). Polar wins:
+  `overlaps()` (start within 2 min or > 50% overlap) skips the Strava one before parsing and again in `dedupe`; a
+  deleted Polar activity also hides a Strava one within 3 minutes.
 - Strava: file upload (TCX, manual at strava.com/upload/select) is free; the API (direct upload) needs a paid
   subscription. Both supported; the user has no subscription. In the app every run has Export… (GPX file via `GPXWriter`, TCX without GPS); with Settings › Strava on (default off) it becomes To Strava… (API upload). Settings › Privacy
   (`exportHeartRate` default off, `exportGPS` default on, UserDefaults) decides what exports/uploads contain.
@@ -188,7 +199,7 @@ are in `CLAUDE.local.md`, which is not in git.
   default sports, reminder km (default 400), optional distance before tracking, retire/delete; runs auto-assigned to
   the newest default pair in use that day; stored as `gear`/`assign` in the store and backups. No tap/double-tap zoom
   (touch-action, 16px inputs on touch); pinch zoom kept. Computes compact per-second metrics at import (HR histogram,
-  efficiency, decoupling, best 1/5/10/21 km, km splits, 30 s series) and keeps them in localStorage (~1.7 MB);
+  efficiency, decoupling, best 1/5/10/21 km incl. pause time, km splits, 30 s series) and keeps them in localStorage (~1.7 MB);
   the preview pane (data: URL) cannot store. In the app (`window.webkit.messageHandlers.libreflow`) storage, share,
   Strava and view switching go through the native side; the app's Settings tab uses
   `appSettings/appSetSettings/appCommand/appImportZip` and `appShoes/appSaveShoe/appDeleteShoe`.

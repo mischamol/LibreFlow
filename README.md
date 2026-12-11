@@ -79,6 +79,10 @@ as you do not delete the app. At most 3 self-installed apps at a time.
 2. **History**: the watch keeps only a few complete trainings. For your full history, download your data from
    Polar (account.polar.com › Download your data, ~75 MB) and import the ZIP via *Settings › Your data › Import
    file…*. A backup made in the browser version works too.
+3. **Older history from Strava** (optional): request your archive at strava.com › Settings › My Account › *Download or
+   Delete Your Account* and import that ZIP the same way. Activities that overlap your Polar data are skipped (Polar
+   wins; Strava's name fills an empty one); the rest is added with GPS track, distance, pace and cadence. Strava
+   removes heart rate from its export.
 
 ## What is in the app
 

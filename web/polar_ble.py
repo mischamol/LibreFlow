@@ -1218,7 +1218,10 @@ def decode_training(d):
              "cadence": [2 * c for c in packed_varints(fields_of(samples, 4))],   # steps per minute
              "altitude": [round(x, 1) for x in packed(fields_of(samples, 6), "f")],
              "speed": [round(x, 2) for x in packed(fields_of(samples, 9), "f")],
-             "distance": [round(x, 1) for x in packed(fields_of(samples, 11), "f")]}
+             "distance": [round(x, 1) for x in packed(fields_of(samples, 11), "f")],
+             # pause_times (field 30): [start, duration] s; start in recording time, no samples while paused
+             "pauses": [[round(pb_duration(one(p, 1)), 3), round(pb_duration(one(p, 2)), 3)]
+                        for p in fields_of(samples, 30)]}
         res["exercises"][0]["samples"] = s
     if route:
         lat, lon = packed(fields_of(route, 2), "d"), packed(fields_of(route, 3), "d")

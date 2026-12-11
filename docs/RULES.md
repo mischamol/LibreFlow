@@ -69,7 +69,10 @@ first 10 minutes. Below 5% is the usual target for long easy runs, a coaching gu
 
 ### Other figures
 - **Best efforts and records**: the fastest 1 km, 5 km, 10 km and half marathon anywhere within a run, from the
-  per-second distance.
+  per-second distance. Time on the clock counts: when the watch was paused during the stretch, the pause counts
+  too (the watch stores no samples while paused, so without this a pause would vanish from the time). Pauses come
+  from the watch (synced with the app) and from the Polar Flow export (`pauseTimes`); activities imported before
+  version 1.5.8 get them when the export ZIP is imported again.
 - **Polar running index**: computed by the watch itself, shown as reported.
 - Pace-based parts (pace, efficiency, VDOT, predictions, best efforts, cadence) only use running activities.
 

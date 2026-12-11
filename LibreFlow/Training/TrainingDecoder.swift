@@ -21,6 +21,9 @@ struct DecodedTraining {
     let intervalSec: Double
     let hr: [Int], cadence: [Int]               // cadence in steps per minute
     let altitude: [Double], speed: [Double], distance: [Double]   // m, km/h, m
+    /// pauses (SAMPLES field 30 `pause_times`): [start, duration] in seconds; start counts recording time (pauses
+    /// excluded), so it is the sample index × interval. No samples are stored while paused; the last one is the stop.
+    let pauses: [[Double]]
     let route: [RoutePoint]
 
     /// Start as an absolute moment (the watch stores local time + offset).
@@ -42,7 +45,8 @@ struct DecodedTraining {
             ex["samples"] = ["intervalSec": intervalSec, "heartRate": hr, "cadence": cadence,
                              "altitude": altitude.map { ($0 * 10).rounded() / 10 },
                              "speed": speed.map { ($0 * 100).rounded() / 100 },
-                             "distance": distance.map { ($0 * 10).rounded() / 10 }]
+                             "distance": distance.map { ($0 * 10).rounded() / 10 },
+                             "pauses": pauses.map { $0.map { ($0 * 1000).rounded() / 1000 } }]
         }
         var j: [String: Any] = ["startTime": startLocal, "timeZoneOffset": tzOffsetMin,
                                 "duration": String(format: "PT%.3fS", durationSec), "distance": distanceM,
@@ -94,6 +98,7 @@ enum TrainingDecoder {
         let sportName = sports[sportId] ?? "SPORT_\(sportId)"
 
         var interval = 1.0, hr: [Int] = [], cadence: [Int] = [], alt: [Double] = [], spd: [Double] = [], dist: [Double] = []
+        var pauses: [[Double]] = []
         if let s = samples {
             interval = max(duration(s.msg(1)), 0) == 0 ? 1 : duration(s.msg(1))
             hr = s.varints(2)
@@ -101,6 +106,11 @@ enum TrainingDecoder {
             alt = s.floats(6).map(Double.init)
             spd = s.floats(9).map(Double.init)
             dist = s.floats(11).map(Double.init)
+            pauses = s.all(30).compactMap { v -> [Double]? in
+                guard let b = v.data else { return nil }
+                let m = PBMessage(b)
+                return [duration(m.msg(1)), duration(m.msg(2))]
+            }
         }
         var points: [RoutePoint] = []
         if let r = route {
@@ -116,6 +126,6 @@ enum TrainingDecoder {
             cadAvg: cad?.optInt(1).map { $0 * 2 }, cadMax: cad?.optInt(2).map { $0 * 2 },
             runningIndex: base.msg(9)?.optInt(1),   // BASE field 9 > 1
             speedAvg: stats?.msg(2)?.float(1).map(Double.init), speedMax: stats?.msg(2)?.float(2).map(Double.init),
-            intervalSec: interval, hr: hr, cadence: cadence, altitude: alt, speed: spd, distance: dist, route: points)
+            intervalSec: interval, hr: hr, cadence: cadence, altitude: alt, speed: spd, distance: dist, pauses: pauses, route: points)
     }
 }
