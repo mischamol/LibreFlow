@@ -212,7 +212,11 @@ enum RouteSync {
     private struct Fav { var slot: Int, id: UInt64, routeId: UInt64?, idFile: [UInt8], tst: [UInt8] }
     private struct OnWatch { var folder: Int, id: UInt64, name: String, size: Int, file: [UInt8]?; var ours: Bool { id >= WatchFavorites.ourIds } }
 
-    private static let favDir = PolarWatch.favDir, routeDir = PolarWatch.routeDir, gapless = PolarWatch.gapless
+    // plain functions: the combined `static let favDir = PolarWatch.favDir, routeDir = PolarWatch.routeDir, …` made
+    // routeDir return FAV paths (Swift compiler bug, reproduced with swiftc -O and -Onone; seen on the watch, 12 Dec 2026)
+    private static func favDir(_ k: Int) -> String { PolarWatch.favDir(k) }
+    private static func routeDir(_ n: Int) -> String { PolarWatch.routeDir(n) }
+    private static func gapless(_ xs: [Int]) -> Bool { PolarWatch.gapless(xs) }
 
     static func reconcile(_ w: PolarWatch, log: (String) -> Void) async throws {
         let lib = RouteLibrary.shared
