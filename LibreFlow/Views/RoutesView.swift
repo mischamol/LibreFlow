@@ -24,7 +24,7 @@ struct RoutesView: View {
                 ForEach(lib.entries) { e in row(e) }
                 if let error { Text(error).foregroundStyle(.red).font(.footnote) }
             } header: { Text("Your routes") } footer: {
-                Text("Checked routes are put on the watch at the next Sync; unchecked ones that LibreFlow put there are removed from it. On the watch, start a training and choose a route under Routes or Favorites.\(lib.lastSync.map { "\nLast Sync: \($0)" } ?? "")")
+                Text("Checked routes are put on the watch at the next Sync; unchecked or deleted ones that LibreFlow put there are removed from it. On the watch, start a training and choose a route under Routes or Favorites.\(lib.lastSync.map { "\nLast Sync: \($0)" } ?? "")")
             }
             if !lib.flowRoutes.isEmpty {
                 Section {

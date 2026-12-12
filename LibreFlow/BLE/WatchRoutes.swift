@@ -170,33 +170,40 @@ final class RouteLibrary: ObservableObject {
     /// what /U/0/ROUTES/ held at the last Sync (folder, file size, id, name): unchanged folders are not read again
     struct Snap: Codable { var folder: Int, size: Int, id: UInt64, name: String }
     var snapshot: [Snap] = []
+    /// ids of routes deleted here: the next Sync removes them from the watch instead of adopting them again
+    private(set) var deleted: Set<UInt64> = []
 
     private var url: URL { TrainingStore.shared.root.appendingPathComponent("routes/library.json") }
-    private struct File: Codable { var entries: [Entry]; var flowRoutes: [String]; var lastSync: String?; var snapshot: [Snap]? }
+    private struct File: Codable { var entries: [Entry]; var flowRoutes: [String]; var lastSync: String?; var snapshot: [Snap]?; var deleted: Set<UInt64>? }
 
     init() {
         if let d = try? Data(contentsOf: url), let f = try? JSONDecoder().decode(File.self, from: d) {
-            entries = f.entries; flowRoutes = f.flowRoutes; lastSync = f.lastSync; snapshot = f.snapshot ?? []
+            entries = f.entries; flowRoutes = f.flowRoutes; lastSync = f.lastSync; snapshot = f.snapshot ?? []; deleted = f.deleted ?? []
         }
     }
     private func save() {
         try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        if let d = try? JSONEncoder().encode(File(entries: entries, flowRoutes: flowRoutes, lastSync: lastSync, snapshot: snapshot)) { try? d.write(to: url, options: .atomic) }
+        if let d = try? JSONEncoder().encode(File(entries: entries, flowRoutes: flowRoutes, lastSync: lastSync, snapshot: snapshot, deleted: deleted)) { try? d.write(to: url, options: .atomic) }
     }
 
     /// Route ids must be unique (they link the favorite to the route): bump until free.
     func add(_ r: PlannedRoute, source: String, checked: Bool = true) {
         var r = r
         while entries.contains(where: { $0.id == r.id }) { r.id += 1 }
+        deleted.remove(r.id)
         entries.insert(Entry(route: r, checked: checked, source: source), at: 0); save()
     }
     func setChecked(_ id: UInt64, _ on: Bool) { if let i = entries.firstIndex(where: { $0.id == id }) { entries[i].checked = on; save() } }
     func rename(_ id: UInt64, _ name: String) { if let i = entries.firstIndex(where: { $0.id == id }) { entries[i].route.name = PlannedRoute.clip(name); save() } }
-    func delete(_ id: UInt64) { entries.removeAll { $0.id == id }; save() }
+    func delete(_ id: UInt64) {
+        deleted.insert(id)   // forgotten again at the next Sync when it is not on the watch
+        entries.removeAll { $0.id == id }; save()
+    }
     /// Settings › Delete all data. LibreFlow routes still on the watch are adopted again at the next Sync.
-    func reset() { entries = []; flowRoutes = []; lastSync = nil; snapshot = []; try? FileManager.default.removeItem(at: url) }
+    func reset() { entries = []; flowRoutes = []; lastSync = nil; snapshot = []; deleted = []; try? FileManager.default.removeItem(at: url) }
     fileprivate func synced(onWatch: Set<UInt64>, adopted: [PlannedRoute], flow: [String], summary: String, snapshot: [Snap]) {
         self.snapshot = snapshot
+        deleted.formIntersection(onWatch)   // removed from the watch: no need to remember them any more
         for r in adopted where !entries.contains(where: { $0.id == r.id }) { entries.append(Entry(route: r, checked: true, source: "From the watch")) }
         for i in entries.indices { entries[i].onWatch = onWatch.contains(entries[i].id) }
         flowRoutes = flow; lastSync = summary; save()
@@ -248,7 +255,7 @@ enum RouteSync {
         let flow = routes.filter { !$0.ours }.map(\.name)
         // LibreFlow routes on the watch that this library does not know (e.g. sent with polar_ble.py): keep them
         var adopted: [PlannedRoute] = []
-        for r in routes where r.ours && !lib.entries.contains(where: { $0.id == r.id }) { if let p = PlannedRoute(proute: try await file(r)) { adopted.append(p) } }
+        for r in routes where r.ours && !lib.entries.contains(where: { $0.id == r.id }) && !lib.deleted.contains(r.id) { if let p = PlannedRoute(proute: try await file(r)) { adopted.append(p) } }
         let wanted = Dictionary(uniqueKeysWithValues: lib.entries.filter(\.checked).map { ($0.id, $0.route) } + adopted.map { ($0.id, $0) })
         guard gapless(routes.map(\.folder)), gapless(favs.map(\.slot)) else {
             log("Routes: the routes or favorites on the watch have a gap; routes were not changed.")

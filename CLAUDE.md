@@ -127,7 +127,7 @@ are in `CLAUDE.local.md`, which is not in git.
   ends with `RouteSync.reconcile`: checked routes are added at the end of ROUTES and FAV, unchecked/deleted LibreFlow
   routes are removed (the last folder/favorite moves into the gap unchanged, both lists stay gapless; nothing is
   changed when a Polar Flow item would have to move), renamed ones are rewritten in place; LibreFlow routes on the
-  watch the library does not know are adopted (checked). A ROUTES snapshot (folder, size, id, name) avoids reading
+  watch the library does not know are adopted (checked), except ones deleted in the app (`RouteLibrary.deleted`), which are removed. A ROUTES snapshot (folder, size, id, name) avoids reading
   unchanged route files on every Sync. Polar Flow routes are listed, never changed. Encoder byte-identical to
   `route-build` (3 GPX variants); add/remove from the app verified on the watch (25 Nov 2026). `WatchFavorites`
   (plan) keeps LibreFlow route favorites (id ≥ 900000000 with target type 3): unchanged, or moved as-is to keep FAV
