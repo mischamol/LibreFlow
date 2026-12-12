@@ -228,7 +228,8 @@ enum RouteSync {
         func file(_ r: OnWatch) async throws -> [UInt8] { if let f = r.file { return f }; return try await w.get(routeDir(r.folder) + "PROUTE.BPB") }
         var favs: [Fav] = []
         for k in try await w.folderNumbers("/U/0/FAV/") {
-            let idFile = try await w.get(favDir(k) + "ID.BPB"), tst = try await w.get(favDir(k) + "TST.BPB")
+            // a favorite without these files (error 103) counts as one from Polar Flow (id 0): it is never changed or moved
+            let idFile = (try? await w.get(favDir(k) + "ID.BPB")) ?? [], tst = (try? await w.get(favDir(k) + "TST.BPB")) ?? []
             let target = PBMessage(tst).msg(6)
             favs.append(Fav(slot: k, id: UInt64(PBMessage(idFile).int(1)), routeId: target?.int(1) == 3 ? target?.msg(5).map { UInt64($0.int(1)) } : nil, idFile: idFile, tst: tst))
         }
@@ -290,6 +291,9 @@ enum RouteSync {
         // 3. add checked routes that are not on the watch yet, at the end of both lists
         for (id, r) in wanted.sorted(by: { $0.key < $1.key }) where !routes.contains(where: { $0.id == id }) {
             let n = routes.count, k = favs.count, file = r.proute()
+            // after the last route or favorite was removed the watch may have no ROUTES/ or FAV/ folder: create it first
+            if n == 0, (try? await w.ls("/U/0/ROUTES/")) == nil { try await w.put("/U/0/ROUTES/", []) }
+            if k == 0, (try? await w.ls("/U/0/FAV/")) == nil { try await w.put("/U/0/FAV/", []) }
             try await w.put(routeDir(n), [])
             try await w.put(routeDir(n) + "PROUTE.BPB", file)
             try await w.put(favDir(k), [])

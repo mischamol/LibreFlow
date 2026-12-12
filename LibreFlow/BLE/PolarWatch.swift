@@ -471,9 +471,15 @@ extension PolarWatch {
     static func routeDir(_ n: Int) -> String { "/U/0/ROUTES/\(n)/" }
     static func gapless(_ xs: [Int]) -> Bool { xs == Array(0..<xs.count) }
 
-    /// the numbered subfolders of a folder (/U/0/FAV/ → [0, 1, 2]), sorted
+    /// the numbered subfolders of a folder (/U/0/FAV/ → [0, 1, 2]), sorted. A folder that does not exist (error 103,
+    /// e.g. /U/0/ROUTES/ after its last route was removed) has none.
     func folderNumbers(_ path: String) async throws -> [Int] {
-        try await ls(path).map(\.name).filter { $0.hasSuffix("/") }.compactMap { Int($0.dropLast()) }.sorted()
+        do {
+            return try await ls(path).map(\.name).filter { $0.hasSuffix("/") }.compactMap { Int($0.dropLast()) }.sorted()
+        } catch PolarError.protocolError(103) {
+            log("\(path) does not exist on the watch: no items there.")
+            return []
+        }
     }
     /// REMOVE the files of a folder, then the folder itself
     func removeFolder(_ dir: String) async throws {

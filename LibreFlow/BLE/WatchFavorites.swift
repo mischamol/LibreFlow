@@ -134,6 +134,8 @@ final class WatchFavorites: ObservableObject {
         expiry?.cancel(); expiry = nil
         do {
             let todo = plan.write.filter { !$0.unchanged }
+            // no favorites at all: the watch may have no FAV/ folder, create it first
+            if listing.isEmpty, !todo.isEmpty, (try? await w.ls("/U/0/FAV/")) == nil { try await w.put("/U/0/FAV/", []) }
             for (n, item) in todo.enumerated() {
                 phase = .writing("Writing \(n + 1) of \(todo.count): \(item.name)")
                 let dir = PolarWatch.favDir(item.slot)
