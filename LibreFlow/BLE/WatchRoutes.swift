@@ -218,7 +218,15 @@ enum RouteSync {
         let lib = RouteLibrary.shared
         var routes: [OnWatch] = []
         for n in try await w.folderNumbers("/U/0/ROUTES/") {
-            let size = try await w.ls(routeDir(n)).first { $0.name == "PROUTE.BPB" }?.size ?? -1
+            let files = try await w.ls(routeDir(n))
+            if files.isEmpty {   // an empty folder (e.g. left by a removal the watch only half did): holds nothing, remove it
+                log("Routes: \(routeDir(n)) is empty; removed it.")
+                try await w.removeFolder(routeDir(n)); continue
+            }
+            guard let size = files.first(where: { $0.name == "PROUTE.BPB" })?.size else {   // no route file: leave this folder alone
+                log("Routes: \(routeDir(n)) has no PROUTE.BPB (\(files.map(\.name).joined(separator: ", "))); left as it is.")
+                routes.append(OnWatch(folder: n, id: 0, name: "?", size: -1, file: [])); continue
+            }
             if let c = lib.snapshot.first(where: { $0.folder == n && $0.size == size }) {   // unchanged since the last Sync
                 routes.append(OnWatch(folder: n, id: c.id, name: c.name, size: size, file: nil)); continue
             }

@@ -96,7 +96,7 @@ final class WatchSync: ObservableObject {
             try Task.checkCancellation()
             do { try await RouteSync.reconcile(w) { self.log($0) } }
             catch is CancellationError { throw CancellationError() }
-            catch { log("Routes: stopped (\(error.localizedDescription)); the next Sync tries again.") }
+            catch { log("Routes: stopped (\(error.localizedDescription), at \(w.lastOp)); the next Sync tries again.") }
             try await w.stopSync()
             w.disconnect()
             progress = 1

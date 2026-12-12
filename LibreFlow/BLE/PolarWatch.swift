@@ -93,6 +93,8 @@ final class PolarWatch: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
     private func isPolar(_ name: String?) -> Bool { let n = (name ?? "").lowercased(); return n.contains(nameFilter) || n.contains("polar") }
 
     var log: (String) -> Void = { _ in }
+    /// the last file operation sent (e.g. "GET /U/0/ROUTES/"), so an error can say what failed
+    private(set) var lastOp = ""
     private(set) var deviceName: String?
 
     /// Remembered watch (CoreBluetooth identifier) so a later sync connects directly.
@@ -370,6 +372,7 @@ final class PolarWatch: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
 
     /// GET with up to 2 retries after a timeout or a lost packet (the watch sometimes misses a request).
     func get(_ path: String, timeout: Double = 60) async throws -> [UInt8] {
+        lastOp = "GET \(path)"
         let p = [UInt8](path.utf8)
         let op: [UInt8] = [0x08] + PB.varint(0) + [0x12] + PB.varint(UInt64(p.count)) + p
         let header: [UInt8] = [UInt8(op.count & 0xFF), UInt8((op.count >> 8) & 0x7F)]
@@ -392,6 +395,7 @@ final class PolarWatch: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
     /// PUT (PbPFtpOperation{command=PUT, path} followed by the file data), as Polar BLE SDK's BlePsFtpClient.write.
     /// WRITES TO THE WATCH: only called after the user confirmed, for the zone limits of the running profile.
     func put(_ path: String, _ data: [UInt8], timeout: Double = 60) async throws {
+        lastOp = "PUT \(path)"
         let p = [UInt8](path.utf8)
         let op: [UInt8] = [0x08] + PB.varint(1) + [0x12] + PB.varint(UInt64(p.count)) + p
         let header: [UInt8] = [UInt8(op.count & 0xFF), UInt8((op.count >> 8) & 0x7F)]
@@ -401,6 +405,7 @@ final class PolarWatch: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
     /// REMOVE (PbPFtpOperation{command=REMOVE, path}), as Polar BLE SDK's removeFileOrDirectory.
     /// WRITES TO THE WATCH: only for favorites LibreFlow wrote itself, after the user confirmed.
     func remove(_ path: String, timeout: Double = 30) async throws {
+        lastOp = "REMOVE \(path)"
         let p = [UInt8](path.utf8)
         let op: [UInt8] = [0x08] + PB.varint(3) + [0x12] + PB.varint(UInt64(p.count)) + p
         let header: [UInt8] = [UInt8(op.count & 0xFF), UInt8((op.count >> 8) & 0x7F)]
@@ -484,6 +489,7 @@ extension PolarWatch {
     /// REMOVE the files of a folder, then the folder itself
     func removeFolder(_ dir: String) async throws {
         for f in try await ls(dir).map(\.name) where !f.hasSuffix("/") { try await remove(dir + f) }
-        try await remove(dir)
+        do { try await remove(dir) }
+        catch PolarError.protocolError(103) { log("\(dir) was already gone after removing its files.") }
     }
 }
