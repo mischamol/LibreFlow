@@ -1534,13 +1534,15 @@ function shoeStats(){
   ALL.forEach(r => { const g = shoeOf(r); if (!g) return; const o = m.get(g.id); o.km += r.km; o.n++; if (!o.last || r.date > o.last) o.last = r.date; });
   return m;
 }
+// the sports a pair is the default for, after its name: "Road Cruiser 9 (trail running)"
+const defaultFor = g => !g.retired && (g.sports || []).length ? ` <span class="hint">(${g.sports.map(sportLabel).join(', ')})</span>` : '';
 function renderShoes(){
   const st = shoeStats();
   const row = g => {
     const s = st.get(g.id), a = +g.alertKm || 0, pct = a ? Math.min(100, s.km / a * 100) : 0, over = a && s.km >= a;
     const meta = [g.name ? escH(`${g.brand} ${g.model}`) : '', `${s.n} run${s.n === 1 ? '' : 's'}`, s.last ? 'last ' + fmtDate(s.last) : '', g.from ? 'since ' + fmtDate(new Date(g.from + 'T12:00')) : '', g.retired ? 'retired' : ''].filter(Boolean).join(' · ');
     return `<div class="shoe${g.retired ? ' retired' : ''}"><div class="row" style="justify-content:space-between;align-items:flex-start">
-      <div><b>${escH(shoeName(g))}</b><div class="hint" style="margin:0">${meta}</div></div>
+      <div><b>${escH(shoeName(g))}</b>${defaultFor(g)}<div class="hint" style="margin:0">${meta}</div></div>
       <div class="row"><b style="font-size:18px">${fmtNum(s.km)} km</b><button class="small" data-edit="${g.id}">Edit</button></div></div>
       ${a && !g.retired ? `<div class="bar"><i style="width:${pct}%;background:var(${over ? '--bad' : pct > 85 ? '--warn' : '--accent3'})"></i></div>
       <div class="hint" style="margin:3px 0 0">${over ? `Past the ${fmtNum(a)} km reminder` : `${fmtNum(a - s.km)} km to the ${fmtNum(a)} km reminder`}</div>` : ''}</div>`;

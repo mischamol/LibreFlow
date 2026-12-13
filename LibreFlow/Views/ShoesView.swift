@@ -21,7 +21,9 @@ struct ShoesSection: View {
         Button { model.editingShoe = s } label: {
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
-                    Text(s.display).foregroundStyle(.primary)
+                    // the sports this pair is the default for, after its name: "Road Cruiser 9 (trail running)"
+                    (Text(s.display).foregroundStyle(.primary)
+                     + Text(s.retired || s.sports.isEmpty ? "" : " (" + s.sports.map { $0.replacingOccurrences(of: "_", with: " ").lowercased() }.joined(separator: ", ") + ")").foregroundStyle(.secondary))
                     Spacer()
                     Text("\(Int(s.km.rounded())) km").bold().foregroundStyle(.primary)
                 }
