@@ -13,7 +13,7 @@ struct ShoesSection: View {
                 DisclosureGroup("Retired shoes (\(retired.count))") { ForEach(retired) { row($0) } }
             }
         } header: { Text("Shoes") } footer: {
-            Text("Runs count for the default shoes of their sport from the date the shoes are in use. Change the shoes of a single activity with Edit… on that activity.")
+            Text("Runs count for the default shoes of their sport from the date the shoes are in use. Each sport has one default pair: making a pair the default takes the sport from your other pairs, and their runs so far keep them. Change the shoes of a single activity with Edit… on that activity.")
         }
     }
 
@@ -67,12 +67,14 @@ struct ShoeEditView: View {
                         TextField("0", text: $start).keyboardType(.numberPad).multilineTextAlignment(.trailing)
                     }
                 } footer: { Text("You get a reminder in the advice once the shoes pass this distance.") }
-                Section("Default shoes for") {
+                Section {
                     ForEach(model.shoeSports, id: \.self) { sp in
                         Toggle(sp.replacingOccurrences(of: "_", with: " ").capitalized, isOn: Binding(
                             get: { shoe.sports.contains(sp) },
                             set: { on in if on { shoe.sports.append(sp) } else { shoe.sports.removeAll { $0 == sp } } }))
                     }
+                } header: { Text("Default shoes for") } footer: {
+                    Text("One pair per sport: another pair in use stops being the default for the sports you turn on here; its runs so far keep it.")
                 }
                 Section {
                     Toggle("Retired", isOn: $shoe.retired)

@@ -360,7 +360,7 @@ ol{padding-left:20px}
     <label>Remind me at (km, 0 = off) <input type="number" id="shAlert" min="0" step="50"></label>
     <label>Distance before tracking (km) <input type="number" id="shStart" min="0" step="1"></label>
   </div>
-  <fieldset><legend class="hint">Default shoes for</legend><div id="shSports" class="sports"></div></fieldset>
+  <fieldset><legend class="hint">Default shoes for (one pair per sport: another pair stops being the default; its runs so far keep it)</legend><div id="shSports" class="sports"></div></fieldset>
   <label style="font-size:14px"><input type="checkbox" id="shRetired"> Retired (no longer used for new runs)</label>
   <div class="row" style="margin-top:14px">
     <button value="save" class="primary">Save</button>
@@ -1576,6 +1576,14 @@ $('#btnAddShoe').onclick = () => openShoe(null);
 function saveShoe(id, v){
   const g = (id && GEAR.find(x => x.id === id)) || {id: 'g' + Date.now().toString(36)};
   const wasRetired = !!g.retired;
+  // one default pair per sport: other pairs in use lose the sports this pair takes; their runs so far keep them
+  // (written into ASSIGN first, so no past run changes shoes)
+  const take = v.retired ? [] : (v.sports || []);
+  const others = GEAR.filter(o => o !== g && !o.retired && (o.sports || []).some(x => take.includes(x)));
+  if (others.length){
+    ALL.forEach(r => { const k = sessionKey(r); if (k in ASSIGN || !take.includes(r.sport)) return; const o = shoeOf(r); if (others.includes(o)) ASSIGN[k] = o.id; });
+    others.forEach(o => o.sports = o.sports.filter(x => !take.includes(x)));
+  }
   Object.assign(g, {brand: String(v.brand || '').trim(), model: String(v.model || '').trim(), name: String(v.name || '').trim(),
     from: v.from || ymdStr(new Date()), alertKm: Math.max(0, +v.alertKm || 0), startKm: Math.max(0, +v.startKm || 0),
     sports: v.sports || [], retired: !!v.retired});

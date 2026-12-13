@@ -197,7 +197,8 @@ are in `CLAUDE.local.md`, which is not in git.
   Leaflet + OpenStreetMap tiles (Leaflet shipped locally in the app; the app's content rule only lets
   tile.openstreetmap.org through) or, with Show map off, an SVG line. Older/Newer/Export are disabled when they cannot act. Activity chart (`showRun`, `cRun`): heart rate from 0; pace axis from the activity's 5th–95th percentile, both ends on a whole tick step (30 s/1/2/5 min); other sports show speed from 0; stops (< 3 km/h) as in Polar Flow: the line runs down to the x-axis, is absent, and rises from it again. Shoes: brand/model/nickname, "in use since",
   default sports, reminder km (default 400), optional distance before tracking, retire/delete; runs auto-assigned to
-  the newest default pair in use that day; stored as `gear`/`assign` in the store and backups. No tap/double-tap zoom
+  the newest default pair in use that day; one default pair per sport (`saveShoe` takes the sport from other active pairs
+  after writing their current auto runs into `assign`, so no past run changes shoes); stored as `gear`/`assign` in the store and backups. No tap/double-tap zoom
   (touch-action, 16px inputs on touch); pinch zoom kept. Computes compact per-second metrics at import (HR histogram,
   efficiency, decoupling, best 1/5/10/21 km incl. pause time, km splits, 30 s series) and keeps them in localStorage (~1.7 MB);
   the preview pane (data: URL) cannot store. In the app (`window.webkit.messageHandlers.libreflow`) storage, share,
