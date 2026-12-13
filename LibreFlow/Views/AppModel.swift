@@ -17,6 +17,7 @@ final class AppModel: NSObject, ObservableObject, WKScriptMessageHandler, WKNavi
     @Published var settings = PageSettings()
     @Published var shoes: [Shoe] = []
     @Published var shoeSports: [String] = []
+    @Published var shoeDefaultKm = 400.0   // reminder for new shoes (Settings › Rules of thumb)
     @Published var editingShoe: Shoe?
     let sync = WatchSync()
     let store = TrainingStore.shared
@@ -280,6 +281,28 @@ final class AppModel: NSObject, ObservableObject, WKScriptMessageHandler, WKNavi
         return (await call("return appSetZones(o)", ["o": o]) as? [String: Any]).map(Zones.init)
     }
 
+    // MARK: rules of thumb (kept in the analysis page; see Settings › Rules of thumb)
+    struct Thumb: Identifiable {
+        var key: String, value: Double, def: Double, min: Double, max: Double, step: Double
+        var unit: String, label: String, where_: String
+        var id: String { key }
+        init(_ d: [String: Any]) {
+            func n(_ k: String) -> Double { (d[k] as? NSNumber)?.doubleValue ?? 0 }
+            key = d["key"] as? String ?? ""; value = n("value"); def = n("def"); min = n("min"); max = n("max"); step = n("step")
+            unit = d["unit"] as? String ?? ""; label = d["label"] as? String ?? ""; where_ = d["where"] as? String ?? ""
+        }
+    }
+    /// The rules and their values, plus an error when the last change was refused.
+    func loadThumb() async -> (rules: [Thumb], error: String?)? { thumb(await call("return window.appThumb ? appThumb() : null")) }
+    /// values: key → number; nil = all back to the defaults.
+    func setThumb(_ values: [String: Double]?) async -> (rules: [Thumb], error: String?)? {
+        thumb(await call("return appSetThumb(o)", ["o": values.map { $0 as Any } ?? NSNull()]))
+    }
+    private func thumb(_ any: Any?) -> (rules: [Thumb], error: String?)? {
+        guard let d = any as? [String: Any] else { return nil }
+        return ((d["rules"] as? [[String: Any]] ?? []).map(Thumb.init), d["error"] as? String)
+    }
+
     func applySettings(hrMax: Int? = nil, hrRest: Int? = nil, aet: Int? = nil, ant: Int? = nil) async {
         var o: [String: Any] = [:]
         if let hrMax { o["hrMax"] = hrMax }; if let hrRest { o["hrRest"] = hrRest }
@@ -289,6 +312,7 @@ final class AppModel: NSObject, ObservableObject, WKScriptMessageHandler, WKNavi
     private func takeShoes(_ any: Any?) {
         guard let d = any as? [String: Any] else { return }
         shoeSports = d["sports"] as? [String] ?? []
+        shoeDefaultKm = (d["alertDefault"] as? NSNumber)?.doubleValue ?? 400
         shoes = (d["shoes"] as? [[String: Any]] ?? []).map(Shoe.init)
     }
     func refreshShoes() async { takeShoes(await call("return window.appShoes ? appShoes() : null")) }
@@ -298,7 +322,7 @@ final class AppModel: NSObject, ObservableObject, WKScriptMessageHandler, WKNavi
     func pageCommand(_ cmd: String) async {
         if let d = await call("return appCommand(c)", ["c": cmd]) as? [String: Any] { settings = PageSettings(d) }
     }
-    /// Import files picked in Settings (backup / training-session JSON / Polar export ZIP).
+    /// Import files picked in Settings (backup / training-session JSON / Polar or Strava export ZIP).
     func importFiles(_ urls: [URL]) async {
         var texts: [String] = []
         for u in urls {

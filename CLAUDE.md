@@ -137,7 +137,12 @@ are in `CLAUDE.local.md`, which is not in git.
   Sync Cancel: `PolarWatch.disconnect()` ends pending waits; the button resets at once. The Sync/Cancel button,
   progress/result bar, log sheet and first-sync help are one modifier, `.syncControls()` (`Views/SyncControls.swift`),
   on every screen (tabs with `logButton: true`, plus Settings, Routes, Training zones).
-  App Settings order (by how often used): Training (Routes, Training zones), Shoes, Heart rate, Privacy, Strava,
+  Settings › Rules of thumb (`ThumbView`, page `THUMB_DEF`/`THUMB`/`th(key)`, bridge `appThumb/appSetThumb`, web card
+  `#thumbCard`): every limit of RULES.md §5 is editable (long-run share advice/plan, other runs, rest streak, runs/week,
+  decoupling, form limits, 42/7 time constants, experienced growth, VDOT fallback, short warm-up, run/walk minutes,
+  shoe reminder default); THUMB keeps only values that differ from the default, in the store and backups (`thumb`).
+  Advice and plan read the same `th()`; with defaults the output is identical to before (checked on demo data).
+  App Settings order (by how often used): Training (Routes, Training zones, Rules of thumb), Shoes, Heart rate, Privacy, Strava,
   Your data (backup, import, CSV, demo), Reset (forget watch, delete), About. The web Settings view: Shoes, Training
   zones, Heart rate, Map, Your data (`#loader`, moved to the top while there is no data). Shared code: protobuf writing
   in `PB` (`vi/zig/ld/text/f32/f64/dateTime/favoriteIdFile`, Training/Protobuf.swift), watch folders in

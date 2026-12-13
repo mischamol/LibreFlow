@@ -28,8 +28,9 @@ struct SettingsView: View {
                 Section {
                     NavigationLink { RoutesView() } label: { Label("Routes", systemImage: "point.topleft.down.to.point.bottomright.curvepath") }
                     NavigationLink { ZonesView() } label: { Label("Training zones", systemImage: "gauge.with.dots.needle.33percent") }
+                    NavigationLink { ThumbView() } label: { Label("Rules of thumb", systemImage: "slider.horizontal.3") }
                 } header: { Text("Training") } footer: {
-                    Text("Routes: GPX files and your own runs; the checked ones go to the watch at the next Sync. Training zones: used by the running plan, and can be sent to the watch.")
+                    Text("Routes: GPX files and your own runs; the checked ones go to the watch at the next Sync. Training zones: used by the running plan, and can be sent to the watch. Rules of thumb: the limits behind the advice and the plan.")
                 }
 
                 ShoesSection()

@@ -245,7 +245,9 @@ updates.
 
 ## 5. Rules of thumb
 
-Every rule above has a source. For these the exact number is LibreFlow's own choice, set near what the source says:
+Every rule above has a source. For these the exact number is LibreFlow's own choice, set near what the source says.
+The numbers below are the defaults; each can be changed under *Settings › Rules of thumb* (app and page), and the
+Analysis advice and the running plan both use the changed value. They are stored with the data and in backups.
 | Rule of thumb | Where it comes from |
 |---|---|
 | Long run at most 40% of a usual week (advice) / at most half the week (plan) | Daniels advises 25–30% [1]; LibreFlow is looser and relies on the 30-day growth limit for single runs [6] |

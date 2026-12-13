@@ -136,7 +136,7 @@ ol{padding-left:20px}
 <body data-view="run">
 <header>
   <h1>Libre<span>Flow</span></h1>
-  <p class="sub">Your own Polar history, analysed locally. Nothing is uploaded: everything stays on this device.</p>
+  <p class="sub">Your own running history, analysed locally. Nothing is uploaded: everything stays on this device.</p>
 </header>
 <nav id="tabs"><button data-view="run" class="on">Latest Activity</button><button data-view="trends">Analysis</button><button data-view="plan">Running Plan</button><button data-view="runs">All Activities</button><button data-view="settings">Settings</button></nav>
 <main>
@@ -166,14 +166,21 @@ ol{padding-left:20px}
     <p class="hint" style="margin:6px 0 0">A backup is a ZIP with everything (summary, per-second data, routes, shoes, plan and zones); the iPhone app imports it too.</p>
     <p id="status"></p>
     <details>
-      <summary>How do I get my full Polar history?</summary>
+      <summary>How do I get my full history from Polar or Strava?</summary>
+      <p class="hint" style="margin:8px 0 2px"><b>Polar</b></p>
       <ol>
         <li>Sign in at <b>account.polar.com</b> (the same account as Polar Flow).</li>
         <li>Choose <b>“Download your data”</b> and request the export.</li>
         <li>You get an e-mail with a download link to a ZIP containing <code>training-session-*.json</code> files.</li>
         <li>Load that ZIP (or the unzipped folder) here. The iPhone app imports the same ZIP (Settings › Your data › Import file…).</li>
       </ol>
-      <p class="hint">The watch itself keeps only its last few trainings, so the export is the way to get your full history.</p>
+      <p class="hint" style="margin:8px 0 2px"><b>Strava</b> (optional, e.g. for years before your Polar watch)</p>
+      <ol>
+        <li>Sign in at <b>strava.com</b> and go to Settings › My Account › <b>“Download or Delete Your Account”</b>.</li>
+        <li>Request your archive; you get an e-mail with a download link to a ZIP.</li>
+        <li>Load that ZIP here, or in the iPhone app (Settings › Your data › Import file…).</li>
+      </ol>
+      <p class="hint">The watch itself keeps only its last few trainings, so an export is the way to get your full history. Where Polar and Strava both have an activity, the Polar one is kept. Strava removes heart rate from its export.</p>
     </details>
   </section>
   <section class="card" id="shoesCard">
@@ -196,6 +203,12 @@ ol{padding-left:20px}
     </div>
     <div class="row" style="margin-top:8px"><button id="zSave" class="primary">Save zones</button><span class="hint" id="zMsg" style="margin:0"></span></div>
   </section>
+  <section class="card" id="thumbCard">
+    <h2>Rules of thumb</h2>
+    <p class="hint">Limits where the research gives a direction but not an exact number, so LibreFlow picked one. Change them to suit you; the Analysis advice and the running plan both use them. They are kept in your backups.</p>
+    <table style="width:auto"><tbody id="thumbTbl"></tbody></table>
+    <div class="row" style="margin-top:8px"><button id="thumbSave" class="primary">Save</button><button id="thumbReset">Back to defaults</button><span class="hint" id="thumbMsg" style="margin:0"></span></div>
+  </section>
   <section class="card hidden" id="settingsCard">
     <h2>Heart rate</h2>
     <div class="row">
@@ -217,7 +230,7 @@ ol{padding-left:20px}
 </div>
 
 <div id="appEmpty" class="card hidden"><h2>No trainings yet</h2>
-  <p class="hint" style="margin:0" id="appEmptyText">Import your Polar export or a backup under <b>Settings</b>.</p></div>
+  <p class="hint" style="margin:0" id="appEmptyText">Import your Polar or Strava export or a backup under <b>Settings</b>.</p></div>
 <div id="app" class="hidden">
 <div id="vRun">
   <section class="card" id="runDetail">
@@ -814,6 +827,7 @@ async function importEntries(entries){
         EDITS = {...(j.edits || {}), ...EDITS}; (j.deleted || []).forEach(k => DELETED.add(k));
         if (j.plan?.goal && !PLAN?.goal) PLAN = j.plan;
         if (j.zones && !ZONES.hr && !ZONES.pace) ZONES = {hr: j.zones.hr || null, pace: j.zones.pace || null};
+        if (j.thumb && !Object.keys(THUMB).length) THUMB = cleanThumb(j.thumb);   // like the zones: kept unless none are set here
         continue;
       }
       for (const x of (Array.isArray(j) ? j : [j])){
@@ -872,7 +886,7 @@ function dedupe(list){
 const FIELDS = ['sport','km','sec','hrAvg','hrMax','ascent','kcal','cad','ri','vmax','load','name','deep','wid','src'];
 const BACKUP_FORMAT = 'libreflow-backup', OLD_BACKUP_FORMATS = ['run-analysis-backup', 'hardloop-analyse-backup'];
 const APP = window.webkit?.messageHandlers?.libreflow;   // running inside the iPhone app
-const pack = withSeries => JSON.stringify({v: 2, format: BACKUP_FORMAT, hrMax: userHrMax, profile: PROFILE, gear: GEAR, assign: ASSIGN, edits: EDITS, deleted: [...DELETED], anaSport: ANA_SPORT, plan: PLAN, zones: ZONES, sessions: ALL.map(s => {
+const pack = withSeries => JSON.stringify({v: 2, format: BACKUP_FORMAT, hrMax: userHrMax, profile: PROFILE, gear: GEAR, assign: ASSIGN, edits: EDITS, deleted: [...DELETED], anaSport: ANA_SPORT, plan: PLAN, zones: ZONES, thumb: THUMB, sessions: ALL.map(s => {
   const o = {date: s.date.getTime()}; for (const f of FIELDS) if (s[f] != null) o[f] = s[f];
   if (o.deep && !withSeries){ o.deep = {...o.deep}; delete o.deep.s; }
   return o; })});
@@ -897,7 +911,7 @@ function loadStore(){
     const j = JSON.parse((APP ? window.__LIBREFLOW_STORE : localStorage.getItem(STORE)) || 'null');
     if (!j || !Array.isArray(j.sessions)) return null;
     return {sessions: j.sessions.map(s => ({...s, date: new Date(s.date)})), hrMax: j.hrMax || null, profile: j.profile || {},
-      gear: Array.isArray(j.gear) ? j.gear : [], assign: j.assign || {}, edits: j.edits || {}, deleted: j.deleted || [], anaSport: j.anaSport, plan: j.plan || null, zones: j.zones || null};
+      gear: Array.isArray(j.gear) ? j.gear : [], assign: j.assign || {}, edits: j.edits || {}, deleted: j.deleted || [], anaSport: j.anaSport, plan: j.plan || null, zones: j.zones || null, thumb: j.thumb || null};
   } catch { return null; }
 }
 try { for (const k of OLD_STORES) if (!localStorage.getItem(STORE) && localStorage.getItem(k)){ localStorage.setItem(STORE, localStorage.getItem(k)); localStorage.removeItem(k); } } catch {}
@@ -907,7 +921,7 @@ function clearStore(skipConfirm){
   if (APP){ window.__LIBREFLOW_STORE = ''; APP.postMessage({cmd: 'store', text: ''}); }
   try { localStorage.removeItem(STORE); } catch {}
   RAW.clear();
-  ALL = []; RUNS = []; ACTS = []; userHrMax = null; isDemo = false; PROFILE = {}; GEAR = []; ASSIGN = {}; EDITS = {}; DELETED = new Set(); PLAN = null; ZONES = {hr: null, pace: null};
+  ALL = []; RUNS = []; ACTS = []; userHrMax = null; isDemo = false; PROFILE = {}; GEAR = []; ASSIGN = {}; EDITS = {}; DELETED = new Set(); PLAN = null; ZONES = {hr: null, pace: null}; THUMB = {};
   Object.values(charts).forEach(c => c.destroy()); charts = {};
   $('#app').classList.add('hidden');
   $('#appEmpty').classList.remove('hidden');
@@ -1043,7 +1057,7 @@ function formSeries(until){   // Banister fitness/fatigue from TRIMP of all acti
   ALL.forEach(s => { if (s.date < until){ const k = +dayStart(s.date); daily.set(k, (daily.get(k)||0) + trimp(s)); } });
   let ctl = 0, atl = 0;
   for (let x = dayStart(ALL[0].date); x < until; x = new Date(x.getFullYear(), x.getMonth(), x.getDate()+1)){   // calendar days (DST-safe)
-    const d = +x, t = daily.get(d) || 0; ctl += (t - ctl)/42; atl += (t - atl)/7;
+    const d = +x, t = daily.get(d) || 0; ctl += (t - ctl)/th('ctlDays'); atl += (t - atl)/th('atlDays');
     load.push({d, ctl, atl, tsb: ctl - atl, t});
   }
   return load;
@@ -1266,7 +1280,7 @@ function renderAdvice(A){
   // what you run again, not the 4-week average with the rest days in it
   const ln = A.loadRunning ? 'run' : noun(false);   // distance advice counts running only (see analyse)
   const U = A.sig.usual, L = A.sig.longest;
-  if (U.km > 0 && L && L.km > 12 && L.km / U.km > 0.4){
+  if (U.km > 0 && L && L.km > 12 && L.km / U.km > th('longShare') / 100){
     const g = A.sig, km1 = x => fmtNum(x, 1) + ' km';
     // a note in plain words on how the usual week was worked out (the same week the running plan starts from)
     let how;
@@ -1285,7 +1299,7 @@ function renderAdvice(A){
     }
     add('warn', `Long ${ln} relatively heavy`,
       `Your longest ${ln} of the last 4 weeks was ${km1(L.km)} on ${fmtDate(L.date)}. That is ${fmtNum(L.km / U.km * 100)}% of your usual week of ${km1(U.km)}. ` +
-      `Above 40% a single ${ln} carries a large part of the week; at this weekly distance a long ${ln} of up to ${km1(U.km * .4)} stays below that. ` +
+      `Above ${thTxt('longShare')}% a single ${ln} carries a large part of the week; at this weekly distance a long ${ln} of up to ${km1(U.km * th('longShare') / 100)} stays below that. ` +
       `More short easy km during the week makes the long ${ln} safer. The warning goes away as your weekly distance grows, or after ${fmtDate(addDays(dayStart(L.date), 28))} when this ${ln} is no longer in the last 4 weeks.` +
       `<p class="hint" style="margin:6px 0 0"><b>How your usual week is worked out.</b> ${how} The running plan starts from the same week.</p>`);
   }
@@ -1304,9 +1318,9 @@ function renderAdvice(A){
   }
   if (A.sig.effDrop) add('warn','Fatigue signal', `Your metres per heartbeat in the last 2 weeks are ${fmtNum(A.sig.effDrop*100,0)}% lower than in the 8 weeks before (fatigue, heat or illness). Keep the hard sessions easy this week; the running plan does the same.`);
   if (A.maxGap > 10) add('info','Break', `In the last 12 weeks there was a gap of ${Math.round(A.maxGap)} days. After a break: first 1–2 weeks at ~70% of your previous volume.`);
-  if (A.streak >= 10) add('warn','No rest day', `You have trained ${A.streak} days in a row. Plan at least one rest day per week.`);
+  if (A.streak >= th('restStreak')) add('warn','No rest day', `You have trained ${A.streak} days in a row. Plan at least one rest day per week.`);
   const runsPw = A.last12.length/12;
-  if (runsPw < 2.5 && A.runs.length > 50) add('info','Frequency', `On average ${fmtNum(runsPw,1)} ${noun(true)} per week. An extra short easy ${noun(false)} (30–40 min) is often the cheapest way to get fitter.`);
+  if (runsPw < th('minRuns') && A.runs.length > 50) add('info','Frequency', `On average ${fmtNum(runsPw,1)} ${noun(true)} per week. An extra short easy ${noun(false)} (30–40 min) is often the cheapest way to get fitter.`);
   const s = A.seasonAvg, lowM = s.indexOf(Math.min(...s)), highM = s.indexOf(Math.max(...s));
   if (Object.keys(A.years).length >= 3) add('info','Your seasonal pattern', `Historically you ${verb()} most in ${MONTHS[highM]} (${fmtNum(s[highM])} km) and least in ${MONTHS[lowM]} (${fmtNum(s[lowM])} km). Plan target races where your build-up is naturally good.`);
 
@@ -1316,17 +1330,17 @@ function renderAdvice(A){
     // a break of 10+ days in the last 7 weeks: in this model 'fitness' drops during the break, so a normal week
     // afterwards quickly reads as high fatigue
     const gap49 = A.sig.gap49;
-    if (r < -0.4 && gap49 >= 10) add('warn','Fatigue after your break', t + ` In this model fitness drops during a break (${Math.round(gap49)} days), so a normal week afterwards quickly shows as high fatigue. Keep the next days easy and build up as usual; it does not mean you are overtrained.`);
-    else if (r < -0.4) add('bad','A lot of fatigue built up', t + ' Your fatigue is well above your fitness. Plan a few easy days before training hard again.');
-    else if (r < -0.2) add('warn','You are building up', t + ' A productive training stimulus, but do not keep this up for more than 2–3 weeks without an easier week.');
-    else if (r > 0.25) add('info','Rested', t + ' A good moment for a race or test; if it stays like this for long, your fitness slowly drops.');
+    if (r < th('formLow') / 100 && gap49 >= 10) add('warn','Fatigue after your break', t + ` In this model fitness drops during a break (${Math.round(gap49)} days), so a normal week afterwards quickly shows as high fatigue. Keep the next days easy and build up as usual; it does not mean you are overtrained.`);
+    else if (r < th('formLow') / 100) add('bad','A lot of fatigue built up', t + ' Your fatigue is well above your fitness. Plan a few easy days before training hard again.');
+    else if (r < th('formBuild') / 100) add('warn','You are building up', t + ' A productive training stimulus, but do not keep this up for more than 2–3 weeks without an easier week.');
+    else if (r > th('formRested') / 100) add('info','Rested', t + ' A good moment for a race or test; if it stays like this for long, your fitness slowly drops.');
     else add('good','Load and recovery in balance', t);
   }
   if (A.decRecent != null && A.decN >= 2){
     const t = `Median ${fmtNum(A.decRecent,1)}% over ${A.decN} ${noun(true)} of an hour or longer (12 wk).`;
-    if (A.decRecent <= 5) add('good','Strong aerobic base', t + ' Your heart rate barely rises in the second half at the same pace.');
-    else if (A.decRecent > 8) add('warn',`Heart rate drifts up on long ${noun(true)}`, t + ` Above ~5% points to an aerobic base that can still grow (or heat/too little drinking). More easy long ${noun(true)} below your aerobic threshold help.`);
-    else add('info','Aerobic decoupling', t + ` Below 5% is the goal for long easy ${noun(true)}.`);
+    if (A.decRecent <= th('decGood')) add('good','Strong aerobic base', t + ' Your heart rate barely rises in the second half at the same pace.');
+    else if (A.decRecent > th('decDrift')) add('warn',`Heart rate drifts up on long ${noun(true)}`, t + ` Above ~${thTxt('decGood')}% points to an aerobic base that can still grow (or heat/too little drinking). More easy long ${noun(true)} below your aerobic threshold help.`);
+    else add('info','Aerobic decoupling', t + ` Below ${thTxt('decGood')}% is the goal for long easy ${noun(true)}.`);
   }
   for (const D of A.newPr || []){
     const b = A.pr[D], n = {1000:'1 km',5000:'5 km',10000:'10 km',21097:'half marathon'}[D];
@@ -1350,7 +1364,7 @@ function renderAdvice(A){
   const order = {bad:0, warn:1, good:2, info:3};
   // where each piece of advice comes from: numbered sources (same list as the running plan), plus a note when the
   // exact limit is a rule of thumb rather than a number from those sources
-  const FORM_NOTE = ' The 42/7-day time constants are the usual ones from cycling software; the limits (form below −20% / −40% of fitness) are a rule of thumb: the model is useful as a trend, its exact numbers less so.';
+  const FORM_NOTE = ` The ${th('ctlDays')}/${th('atlDays')}-day time constants${th('ctlDays') === 42 && th('atlDays') === 7 ? ' are the usual ones from cycling software' : ' are your own setting (usual: 42/7)'}; the limits (form below ${fmtNum(th('formBuild'))}% / ${fmtNum(th('formLow'))}% of fitness) are a rule of thumb: the model is useful as a trend, its exact numbers less so.`;
   const SRC_OF = [
     [/^Back to your usual volume/, ['FRANDSEN2025', 'IMPELLIZZERI2020']],
     [/^(Load rising too fast|Solid build-up|Easy week|Load in balance)/, ['GABBETT2016', 'IMPELLIZZERI2020']],
@@ -1360,11 +1374,11 @@ function renderAdvice(A){
     [/^Break/, ['COYLE1984', 'MUJIKA2000']],
     [/^(A lot of fatigue|Fatigue after|You are building up|Rested|Load and recovery)/, ['MORTON1990', 'HELLARD2006', 'ALLEN2019'], FORM_NOTE],
     [/^Cadence/, ['HEIDERSCHEIT2011']],
-    [/^Long .* relatively heavy/, ['DANIELS', 'FRANDSEN2025'], ' Daniels advises a long run of at most 25–30% of the week; warning only above 40% is a rule of thumb.'],
-    [/^No rest day/, ['MEEUSEN2013'], ' The consensus advises a rest day every week; warning only after 10 days in a row is a rule of thumb.'],
-    [/^Frequency/, ['GARBER2011'], ' Guidelines advise aerobic exercise on at least 3 days a week; the limit of 2.5 is a rule of thumb.'],
-    [/^(Strong aerobic base|Heart rate drifts|Aerobic decoupling)/, ['FRIEL', 'SMYTH2022'], ' The 5% target is a coaching guideline, not a limit from a study; 8% as drift is a rule of thumb.'],
-    [/^Shoes/, ['COOK1985'], ' A link between worn shoes and injuries is not proven; the 400 km default is a rule of thumb.'],
+    [/^Long .* relatively heavy/, ['DANIELS', 'FRANDSEN2025'], ` Daniels advises a long run of at most 25–30% of the week; warning only above ${thTxt('longShare')}% is a rule of thumb.`],
+    [/^No rest day/, ['MEEUSEN2013'], ` The consensus advises a rest day every week; warning only after ${thTxt('restStreak')} days in a row is a rule of thumb.`],
+    [/^Frequency/, ['GARBER2011'], ` Guidelines advise aerobic exercise on at least 3 days a week; the limit of ${thTxt('minRuns')} is a rule of thumb.`],
+    [/^(Strong aerobic base|Heart rate drifts|Aerobic decoupling)/, ['FRIEL', 'SMYTH2022'], ` The ${thTxt('decGood')}% target is a coaching guideline, not a limit from a study; ${thTxt('decDrift')}% as drift is a rule of thumb.`],
+    [/^Shoes/, ['COOK1985'], ` A link between worn shoes and injuries is not proven; the ${thTxt('shoeKm')} km default is a rule of thumb.`],
     [/^Polar running index/, [], "Based on: Polar's own figure, computed by the watch from heart rate and speed."],
     [/^Your seasonal pattern/, [], 'Based on: your own activities only; no rule from research.'],
     [/^Running goal/, [], "Based on: the running plan's checks; their sources are listed with the plan."],
@@ -1563,7 +1577,7 @@ function shoesChanged(){ saveStore(); renderShoes(); if (ALL.length) refresh(); 
 
 let EDIT_SHOE = null;
 function openShoe(id){
-  const g = GEAR.find(x => x.id === id) || {brand: '', model: '', name: '', from: ymdStr(new Date()), alertKm: 400, startKm: 0,
+  const g = GEAR.find(x => x.id === id) || {brand: '', model: '', name: '', from: ymdStr(new Date()), alertKm: th('shoeKm'), startKm: 0,
     sports: ['RUNNING', 'TRAIL_RUNNING', 'TREADMILL_RUNNING'], retired: false};
   EDIT_SHOE = id || null;
   $('#shoeDlgTitle').textContent = id ? 'Edit shoes' : 'Add shoes';
@@ -1608,7 +1622,7 @@ $('#shoeForm').onsubmit = e => {
 };
 // for the iPhone app's native Settings › Shoes
 const shoeSportOptions = () => [...new Set([...SHOE_SPORTS, ...ALL.map(s => s.sport).filter(s => /RUN|WALK|HIK|JOG/.test(s))])];
-window.appShoes = () => { const st = shoeStats(); return {sports: shoeSportOptions(), shoes: GEAR.map(g => ({...g, display: shoeName(g),
+window.appShoes = () => { const st = shoeStats(); return {sports: shoeSportOptions(), alertDefault: th('shoeKm'), shoes: GEAR.map(g => ({...g, display: shoeName(g),
   km: Math.round(st.get(g.id).km * 10) / 10, runs: st.get(g.id).n, last: st.get(g.id).last ? fmtDate(st.get(g.id).last) : null}))}; };
 window.appSaveShoe = (id, v) => { saveShoe(id, v); return window.appShoes(); };
 window.appDeleteShoe = id => { deleteShoe(id); return window.appShoes(); };
@@ -2046,6 +2060,67 @@ function readZoneInputs(){
   return {hrB, paceB};
 }
 
+/* ---------- rules of thumb: limits LibreFlow chose itself (docs/RULES.md §5), editable in Settings ----------
+   Stored as THUMB {key: value} with only the values that differ from the default; in the store and in backups.
+   Analysis and the running plan read them through th(), so both keep using the same numbers. */
+const THUMB_DEF = [   // key, default, min, max, step, unit, label, where it is used
+  ['longShare', 40, 20, 80, 1, '% of the usual week', 'Long run heavy above', 'Analysis advice'],
+  ['longSharePlan', 50, 25, 80, 1, '% of the week', 'Long run at most', 'Running plan'],
+  ['otherRuns', 75, 40, 100, 5, '% of the long run', 'Other runs at most', 'Running plan'],
+  ['restStreak', 10, 5, 30, 1, 'days in a row', 'No rest day warning after', 'Analysis advice'],
+  ['minRuns', 2.5, 1, 7, 0.5, 'runs a week', 'Frequency advice below', 'Analysis advice'],
+  ['decGood', 5, 1, 15, 0.5, '%', 'Aerobic decoupling target below', 'Analysis advice'],
+  ['decDrift', 8, 2, 20, 0.5, '%', 'Aerobic decoupling drift above', 'Analysis advice'],
+  ['formBuild', -20, -60, 0, 5, '% of fitness', 'Form: building up below', 'Analysis advice'],
+  ['formLow', -40, -80, -5, 5, '% of fitness', 'Form: a lot of fatigue below', 'Analysis advice, running plan'],
+  ['formRested', 25, 5, 80, 5, '% of fitness', 'Form: rested above', 'Analysis advice'],
+  ['ctlDays', 42, 21, 70, 1, 'days', 'Fitness time constant', 'Fitness / fatigue model'],
+  ['atlDays', 7, 3, 21, 1, 'days', 'Fatigue time constant', 'Fitness / fatigue model'],
+  ['expGrowth', 15, 10, 25, 1, '% a week', 'Experienced runners rebuild by', 'Running plan'],
+  ['vdotKeep', 93, 80, 100, 1, '% of the best VDOT of 2 years', 'Fitness without a recent run', 'Running plan'],
+  ['shortWarmup', 35, 0, 80, 1, 'km a week', 'Short warm-up (2 km) below', 'Running plan'],
+  ['runWalk', 20, 5, 60, 1, 'minutes', 'Run/walk until you can run', 'Running plan (beginners)'],
+  ['shoeKm', 400, 100, 2000, 50, 'km', 'Shoe reminder for new shoes', 'Shoes'],
+];
+const THUMB_DEFAULT = Object.fromEntries(THUMB_DEF.map(r => [r[0], r[1]]));
+let THUMB = {};
+const th = k => THUMB[k] ?? THUMB_DEFAULT[k];
+// numbers in advice texts: 2.5 stays 2.5, 40 stays 40
+const thTxt = k => fmtNum(th(k), Number.isInteger(th(k)) ? 0 : 1);
+function cleanThumb(o){   // keeps known keys within their limits; drops values equal to the default
+  const out = {};
+  for (const [k, def, min, max] of THUMB_DEF){
+    const v = +o?.[k];
+    if (o?.[k] != null && o[k] !== '' && Number.isFinite(v) && v !== def) out[k] = Math.min(max, Math.max(min, v));
+  }
+  return out;
+}
+function setThumb(o){   // {key: value}; null = all back to the defaults
+  const t = o ? cleanThumb({...THUMB, ...o}) : {};
+  if (t.decDrift != null || t.decGood != null){ if (th2(t, 'decDrift') <= th2(t, 'decGood')) return 'The drift limit must be above the decoupling target.'; }
+  if (th2(t, 'formLow') >= th2(t, 'formBuild')) return '"A lot of fatigue" must be below "building up".';
+  if (th2(t, 'atlDays') >= th2(t, 'ctlDays')) return 'The fatigue time constant must be shorter than the fitness one.';
+  THUMB = t; ZCACHE = null;
+  saveStore();
+  if (ALL.length) refresh(); else renderPlan();
+  renderThumb();
+  return null;
+}
+const th2 = (t, k) => t[k] ?? THUMB_DEFAULT[k];
+function renderThumb(){
+  const el = $('#thumbTbl'); if (!el) return;
+  el.innerHTML = THUMB_DEF.map(([k, def, min, max, step, unit, label, where]) =>
+    `<tr><td>${label}<div class="hint" style="margin:0">${where}${th(k) !== def ? ` · default ${fmtNum(def, Number.isInteger(def) ? 0 : 1)}` : ''}</div></td>` +
+    `<td><input type="number" class="thIn" data-k="${k}" value="${th(k)}" min="${min}" max="${max}" step="${step}" style="width:80px"></td><td class="hint">${unit}</td></tr>`).join('');
+  $('#thumbMsg').textContent = '';
+}
+function readThumbInputs(){ const o = {}; document.querySelectorAll('.thIn').forEach(x => o[x.dataset.k] = x.value === '' ? null : +x.value); return o; }
+$('#thumbSave').onclick = () => { const e = setThumb(readThumbInputs()); $('#thumbMsg').textContent = e || 'Saved.'; };
+$('#thumbReset').onclick = () => { if (confirm('Set all rules of thumb back to their defaults?')){ setThumb(null); $('#thumbMsg').textContent = 'Back to the defaults.'; } };
+// for the iPhone app's native Settings › Rules of thumb
+window.appThumb = () => ({rules: THUMB_DEF.map(([k, def, min, max, step, unit, label, where]) => ({key: k, value: th(k), def, min, max, step, unit, label, where}))});
+window.appSetThumb = o => { const error = setThumb(o); return {...window.appThumb(), error}; };
+
 function buildPlan(now){
   const g = PLAN.goal, G = goalSpec(g), today = dayStart(now), race = ymdDate(g.date);
   const wk0 = monday(today), raceWk = monday(race), created = new Date(PLAN.created);
@@ -2053,7 +2128,7 @@ function buildPlan(now){
   const mWeek = planMetrics(wk0), mNow = planMetrics(now);   // now: the same rolling 7 / 28 days as the Analysis
   selfReport(mWeek, wk0); selfReport(mNow, today);
   // no recent fitness estimate: fall back on the best of the last 2 years minus ~7% for detraining
-  if (!mNow.V && mNow.histV){ mNow.V = mNow.histV * .93; mNow.vEstimated = true; }
+  if (!mNow.V && mNow.histV){ mNow.V = mNow.histV * th('vdotKeep') / 100; mNow.vEstimated = true; }
   const pc = planPaces(mNow.V);
   const target = g.time ? parseDur(g.time) : null;
   // VDOT predictions are only valid up to the marathon
@@ -2071,7 +2146,7 @@ function buildPlan(now){
   const usualWeek = !spike && sig.histBase && sig.plainRatio > 1.3 && sig.acute > 15;
   if (usualWeek)
     reasons.push({t: `${fmtNum(sig.acute, 0)} km in the last 7 days is well above your 4-week average (${fmtNum(sig.chronic, 0)} km), but in line with the ${fmtNum(sig.block, 0)} km/week you sustained before, so it counts as a normal week, not as a load spike.`, src: ['FRANDSEN2025', 'IMPELLIZZERI2020']});
-  const formLow = sig.form && sig.form.r < -0.4, afterBreak = sig.gap49 >= 10;
+  const formLow = sig.form && sig.form.r < th('formLow') / 100, afterBreak = sig.gap49 >= 10;
   const fatigue = sig.effDrop > 0 || formLow;
   const restart = mNow.daysSince != null && mNow.daysSince >= 14;
   if (spike) reasons.push({t: `Load spike: ${fmtNum(sig.acute, 1)} km in the last 7 days is ${fmtNum(acwr, 1)}× ${sig.histBase ? `the ${fmtNum(sig.block, 0)} km/week you sustained before` : 'your 4-week average'}. The rest of this week is easy and the long run does not grow.`, src: ['GABBETT2016', 'IMPELLIZZERI2020']});
@@ -2099,8 +2174,9 @@ function buildPlan(now){
   let prev = Math.max(8, base), longPrev = Math.max(mWeek.longest30, base * .3, 4);   // a complete beginner starts at ~8 km/week
   PLAN_BEGINNER = !exp && mWeek.chronic < 10;
   // peak: enough for the recommended long run (at most half the week), the race minimum, or a bit above what you run
-  const peakT = Math.max(G.minPeak, G.longNeed / .5, base * 1.1, Math.min(base * 1.3, G.minPeak * 1.4), exp ? Math.min(block, G.minPeak * 1.6) : 0);
-  const grow = W => exp && W < block * .9 ? 1.15 : 1.1;
+  const half = th('longSharePlan') / 100, other = th('otherRuns') / 100;
+  const peakT = Math.max(G.minPeak, G.longNeed / half, base * 1.1, Math.min(base * 1.3, G.minPeak * 1.4), exp ? Math.min(block, G.minPeak * 1.6) : 0);
+  const grow = W => exp && W < block * .9 ? 1 + th('expGrowth') / 100 : 1.1;
   let peakW = 0, peakLong = 0;
   for (let i = 0; i < nWeeks; i++){
     const start = addDays(wk0, i * 7), toRace = nWeeks - 1 - i, abs = weekNo(created, start);
@@ -2110,11 +2186,11 @@ function buildPlan(now){
     if (phase === 'Taper'){ W = (peakW || prev) * G.taper[taperN - 1 - toRace]; long = toRace === 0 ? 0 : (peakLong || longPrev) * .65; }
     else {
       const cap = G.longCap * (phase === 'Base' ? .8 : phase === 'Build' ? .9 : 1);   // the long run peaks in the peak phase
-      const fit = l => l * (1 + .75 * (g.days - 1));   // most a week can hold: other runs at most 3/4 of the long run
+      const fit = l => l * (1 + other * (g.days - 1));   // most a week can hold: other runs at most 3/4 of the long run (rule of thumb)
       if (recovery){ long = Math.min(cap, longPrev) * .75; W = Math.min(prev * .75, fit(long)); }
       else {
         W = i === 0 && restart ? prev : i === 0 && spike ? Math.min(prev, Math.max(10, mWeek.chronic)) : Math.min(Math.max(peakT, prev), prev * grow(prev));
-        long = Math.min(cap, i === 0 && (spike || restart) ? longPrev : longPrev * 1.1, Math.max(W * G.maxShare, longPrev, Math.min(longPrev * 1.1, W * .5)));   // never shrinks, ≤ +10%
+        long = Math.min(cap, i === 0 && (spike || restart) ? longPrev : longPrev * 1.1, Math.max(Math.min(W * G.maxShare, W * half), longPrev, Math.min(longPrev * 1.1, W * half)));   // never shrinks, ≤ +10%
         W = Math.min(W, fit(long));
         prev = W; longPrev = Math.max(longPrev, long); peakW = Math.max(peakW, W); peakLong = Math.max(peakLong, long);
       }
@@ -2132,9 +2208,9 @@ function buildPlan(now){
     status.push({lvl: 'warn', t: 'Weekly distance on the low side', x: `The plan peaks at ${fmtNum(peakW, 0)} km/week; ${G.minPeak} km/week would be better for this distance.`, src: ['PFITZINGER']});
   if (Math.round(peakLong) < G.longNeed){
     // why: the weekly distance is too low to carry it (long run ≤ half the week), or there is too little time to grow it
-    const byWeek = peakW * .5 < G.longNeed - .5;
+    const byWeek = peakW * half < G.longNeed - .5;
     const why = byWeek
-      ? `The long run is kept to at most half of the weekly distance, so one run does not carry the week (Daniels advises 25–30%${cite(['DANIELS'])}; half is a rule of thumb that lets a low weekly volume still reach the long run), and the weekly distance can only grow safely to ${fmtNum(peakW, 0)} km before the taper. A later race gives it more time.`
+      ? `The long run is kept to at most ${thTxt('longSharePlan')}% of the weekly distance, so one run does not carry the week (Daniels advises 25–30%${cite(['DANIELS'])}; ${thTxt('longSharePlan')}% is a rule of thumb that lets a low weekly volume still reach the long run), and the weekly distance can only grow safely to ${fmtNum(peakW, 0)} km before the taper. A later race gives it more time.`
       : `It grows at most 10% a week beyond your longest run of the last 30 days (${fmtNum(mWeek.longest30, 1)} km): runs much longer than that were linked to more injuries. There are not enough weeks before the taper to get further; a later race gives it more time.`;
     status.push(peakLong < G.longNeed * .75
       ? {lvl: 'bad', t: 'Long run cannot grow enough', x: `The longest run in the plan is ${fmtNum(peakLong, 0)} km; about ${G.longNeed} km is recommended for this distance. ${why}`, src: byWeek ? ['PFITZINGER', 'DANIELS', 'NIELSEN2014'] : ['FRANDSEN2025', 'PFITZINGER']}
@@ -2206,7 +2282,7 @@ function planWeekSessions(w, days, longD, G, g, pc, goalPace, o){
   const rest = Math.max(0, w.W - fixed);
   // an easy run never longer than ~3/4 of the long run: with few days a week the weekly distance is capped instead
   const longKm = w.long || Math.max(...list.filter(x => x.km != null).map(x => x.km), 8);
-  fill.forEach(x => { x.km = r05(Math.min(longKm * .75 * weight(x), Math.max(3, rest * weight(x) / (totW || 1)))); describe(x, G, pc, goalPace); });
+  fill.forEach(x => { x.km = r05(Math.min(longKm * th('otherRuns') / 100 * weight(x), Math.max(3, rest * weight(x) / (totW || 1)))); describe(x, G, pc, goalPace); });
   w.W = r05(list.reduce((a, x) => a + x.km, 0));
   return list.sort((a, b) => a.date - b.date);
 }
@@ -2215,7 +2291,7 @@ function planWeekSessions(w, days, longD, G, g, pc, goalPace, o){
 function sess(type, date, km, G, pc, goalPace, o){
   const x = {type, date, km, o};
   const W = o.W || 30, f = o.f || 1;
-  x.wu = W < 35 ? 2 : 4;   // warm-up + cool-down km: shorter in low-volume weeks
+  x.wu = W < th('shortWarmup') ? 2 : 4;   // warm-up + cool-down km: shorter in low-volume weeks (rule of thumb)
   if (type === 'threshold'){ x.reps = Math.max(2, Math.round(Math.min(10, Math.max(3, W * .1)) * f / 1.6)); x.km = r05(x.reps * 1.6 + x.wu + x.reps * .2); }
   if (type === 'intervals'){ x.reps = Math.max(2, Math.round(Math.min(8, Math.max(3, W * .08)) * f)); x.km = r05(x.reps + x.wu + x.reps * .5); }
   if (type === 'racepace'){
@@ -2274,8 +2350,8 @@ function describe(x, G, pc, goalPace){
     if (key) x.detail += ` Pace zone ${paceZoneOf(key)}${['easy', 'strides', 'medium', 'long'].includes(x.type) ? `, heart-rate zone ${hrZoneOf(P.aet - 1) === 1 ? '1' : `1–${hrZoneOf(P.aet - 1)}`}` : ''}.`;
   }
   if (PLAN_BEGINNER && ['easy', 'strides', 'long'].includes(x.type)){
-    x.detail += ' New to running? Alternate 1–2 min running with 1–2 min walking for this distance, and run a bit more of it every week; skip the strides until you can run 20 minutes without stopping.';
-    x.why += ' Walk breaks lower the strain of a run while the time on your feet stays the same; beginner programmes such as Couch-to-5K are built this way, although their exact build-up (and the 20 minutes) is a rule of thumb rather than tested.';
+    x.detail += ` New to running? Alternate 1–2 min running with 1–2 min walking for this distance, and run a bit more of it every week; skip the strides until you can run ${thTxt('runWalk')} minutes without stopping.`;
+    x.why += ` Walk breaks lower the strain of a run while the time on your feet stays the same; beginner programmes such as Couch-to-5K are built this way, although their exact build-up (and the ${thTxt('runWalk')} minutes) is a rule of thumb rather than tested.`;
     x.src = [...x.src, 'HOTTENROTT2016', 'RELPH2023'];
   }
 }
@@ -2547,7 +2623,7 @@ function showView(v){
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => showView(b.dataset.view));
 if (APP){
   document.body.classList.add('in-app');
-  $('#appEmptyText').innerHTML = 'Tap <b>Sync</b> to read your watch, or import your Polar Flow export or a backup under <b>Settings › Your data</b>.';
+  $('#appEmptyText').innerHTML = 'Tap <b>Sync</b> to read your watch, or import your Polar or Strava export or a backup under <b>Settings › Your data</b>.';
   $('#fDir').parentElement.classList.add('hidden');
   if (!ALL.length) $('#appEmpty').classList.remove('hidden');
 }
@@ -2646,16 +2722,18 @@ else if (stored && stored.sessions.length){
   if (typeof stored.anaSport === 'string') ANA_SPORT = stored.anaSport;   // last sport chosen in Analysis
   if (stored.plan?.goal) PLAN = stored.plan;
   if (stored.zones) ZONES = {hr: stored.zones.hr || null, pace: stored.zones.pace || null};
+  if (stored.thumb) THUMB = cleanThumb(stored.thumb);
   start(stored.sessions);
   status(`${ALL.length} stored trainings loaded. New imports are added.`);
 } else {
   if (stored?.plan?.goal) PLAN = stored.plan;   // a plan can exist without any trainings
   if (stored?.zones) ZONES = {hr: stored.zones.hr || null, pace: stored.zones.pace || null};
+  if (stored?.thumb) THUMB = cleanThumb(stored.thumb);
   renderPlan(); renderZones();
   $('#appEmpty').classList.remove('hidden');
   if (!APP) showView(PLAN ? 'plan' : 'settings');   // nothing yet: start at Import
 }
-renderShoes();
+renderShoes(); renderThumb();
 </script>
 </body>
 </html>

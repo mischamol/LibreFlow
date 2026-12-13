@@ -7,7 +7,7 @@ struct ShoesSection: View {
     var body: some View {
         Section {
             ForEach(model.shoes.filter { !$0.retired }) { row($0) }
-            Button { model.editingShoe = AppModel.Shoe() } label: { Label("Add shoes", systemImage: "plus") }
+            Button { var n = AppModel.Shoe(); n.alertKm = model.shoeDefaultKm; model.editingShoe = n } label: { Label("Add shoes", systemImage: "plus") }
             let retired = model.shoes.filter(\.retired)
             if !retired.isEmpty {
                 DisclosureGroup("Retired shoes (\(retired.count))") { ForEach(retired) { row($0) } }

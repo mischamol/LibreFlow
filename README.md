@@ -47,7 +47,7 @@ That is why LibreFlow keeps **all data local**:
 4. Every 7 days: SideStore › My Apps › **Refresh All**.
 
 SideStore changes the bundle identifier, so this is a separate app from one installed with Xcode, with its own
-(empty) data: make a backup in the old app first, or import the Polar export ZIP again.
+(empty) data: make a backup in the old app first, or import the Polar (and Strava) export ZIP again.
 
 ### With Xcode (free Apple ID is enough)
 1. Install **Xcode** from the Mac App Store and open it once (install the iOS platform when asked).
@@ -126,6 +126,9 @@ running and your pace zones for the fast parts. Earlier LibreFlow favorites are 
   current fitness) or set by hand; the running plan shows which zone each session falls in. *Send zones to watch…*
   shows the zones now and after the change and, only after you confirm, writes nothing but the zone limits (with a
   backup and *Restore original zones…*).
+- **Settings › Rules of thumb**: the limits where research gives a direction but not an exact number (long-run share,
+  rest days, decoupling, form, and more; see [docs/RULES.md](docs/RULES.md) §5). Change them to suit you: the advice and
+  the running plan both use them, and they are kept in your backups.
 
 Polar Flow's routes and favorites are never changed, and the app keeps the watch's lists of routes and favorites
 numbered without gaps, so the watch keeps showing all of them.
@@ -149,7 +152,7 @@ file). Two ways to get it on Strava:
   3. The activity button is now **To Strava…** › **Upload to Strava**.
 
 ### Settings
-Ordered by how often you need them: *Training* (Routes, Training zones), *Shoes*, *Heart rate* (max, resting,
+Ordered by how often you need them: *Training* (Routes, Training zones, Rules of thumb), *Shoes*, *Heart rate* (max, resting,
 thresholds), *Privacy* (map, what exports contain), *Strava*, *Your data* (make backup – a ZIP with all activities
 including per-second data and routes, shoes, plan and zones –, import, CSV, demo data), *Reset* (forget the paired
 watch, delete data) and *About*.
