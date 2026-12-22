@@ -82,15 +82,15 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    Button { Task { await model.pageCommand("backup") } } label: { Label("Make backup", systemImage: "externaldrive") }
+                    Button { Task { await model.run("backup", busy: "Making backup…") } } label: { Label("Make backup", systemImage: "externaldrive") }
                         .disabled(s.count == 0 || s.isDemo)
                     Button { importing = true } label: { Label("Import file…", systemImage: "square.and.arrow.down") }
-                    Button { Task { await model.pageCommand("csv") } } label: { Label("Export as CSV", systemImage: "tablecells") }
+                    Button { Task { await model.run("csv", busy: "Making CSV file…") } } label: { Label("Export as CSV", systemImage: "tablecells") }
                         .disabled(s.count == 0)
                     if s.isDemo {
-                        Button { Task { await model.pageCommand("reload") } } label: { Label("Back to my own data", systemImage: "arrow.uturn.backward") }
+                        Button { Task { await model.run("reload", busy: "Loading your data…") } } label: { Label("Back to my own data", systemImage: "arrow.uturn.backward") }
                     } else {
-                        Button { Task { await model.pageCommand("demo"); model.tab = 0 } } label: { Label("Try with demo data", systemImage: "wand.and.stars") }
+                        Button { Task { await model.run("demo", busy: "Loading demo data…"); model.tab = 0 } } label: { Label("Try with demo data", systemImage: "wand.and.stars") }
                     }
                     if !model.pageStatus.isEmpty { Text(model.pageStatus).font(.footnote).foregroundStyle(.secondary) }
                 } header: { Text("Your data") } footer: {
@@ -126,7 +126,7 @@ struct SettingsView: View {
                 if case .success(let urls) = r { Task { await model.importFiles(urls); fill() } }
             }
             .confirmationDialog("Delete the trainings in the analysis?", isPresented: $confirmClear, titleVisibility: .visible) {
-                Button("Delete", role: .destructive) { Task { await model.pageCommand("clear"); fill() } }
+                Button("Delete", role: .destructive) { Task { await model.run("clear", busy: "Deleting…"); model.showToast("Analysis data deleted."); fill() } }
             } message: { Text("Downloaded watch files stay; they are added again at the next Sync or app start. Routes are kept.") }
             .confirmationDialog("Delete all trainings and analysis data from this app?", isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button("Delete", role: .destructive) { model.deleteAllData() }

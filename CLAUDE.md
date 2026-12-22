@@ -88,6 +88,17 @@ are in `CLAUDE.local.md`, which is not in git.
   id, not the folder. Still unknown: a point limit (a 43 km route with ≤ 500 points worked) and whether a Flow sync
   removes our routes.
   Writing (PSFTP PUT) is possible (SDK `PolarBleLowLevelApi.writeFile`) but NOT allowed without the user's explicit OK.
+- A-GPS (18 Dec 2026): /SYS/GPS/ALMAINFO.BPB (47 bytes) = {1 valid until {1 date {y,m,d}, 2 time {h,m,s,ms}, 3: 1},
+  2 loaded at (same form)}, apparently UTC; ~13 days valid. Only Polar Flow refreshes it (not on every sync); the satellite
+  data itself is not visible as a file. Expired since 6 Dec → runs from 8 Dec had no GPS points for the first 5–15 min.
+  Removal test (18 Dec 2026, with the user's OK, temporary command since removed): after REMOVE of ALMAINFO.BPB the
+  watch recreated it byte-identical itself; Flow did not send new data. Next idea: iPhone Bluetooth log of a Flow sync
+  that does refresh it (load time changes), to see how and in what format the data reaches the watch.
+  Bluetooth log (iPhone sysdiagnose, 19 Dec 2026): Flow PUTs /SYS/GPS/SONY_QZS.BIN (4284 B), SONY_GLO.BIN (~17–18 kB),
+  SONY_GAL.BIN (29772 B), SONY_GPS.BIN (41100 B), then ALMAINFO.BPB; the watch deletes the BIN files after loading
+  them. Sony GNSS assistance format (not encrypted: doubles per satellite): 13-char ASCII id ("2449519H116YA"), 3 zero
+  bytes, uint32 LE = prediction start (00:00 UTC of the day). Flow resent identical GPS/GAL files on the second day.
+  Copies of the files are in the private data folder, not in git. Source: Polar's servers (URL unknown).
 - Known caveats: altitude looks uncalibrated; BASE field 11 (~20 m) may be ascent or descent, not verified.
 - Strava export import (`importStrava`, page): ZIP with activities.csv (start in UTC "Dec 6, 2026, 8:00:23 AM",
   Elapsed Time, Distance (2nd column = m), Activity Type/Name, Filename) + activities/*.gpx|tcx|fit.gz (gunzip via
@@ -134,6 +145,8 @@ are in `CLAUDE.local.md`, which is not in git.
   gapless; never removed. DEBUG hook: env `LIBREFLOW_TEST_GPX` (via `SIMCTL_CHILD_`) imports a GPX, as the
   simulator's file picker cannot be driven. SideStore will not reinstall the same version: test IPAs with
   `LF_VERSION=1.4.90 zsh tools/make_ipa.sh`.
+  Slow actions (backup, import, CSV, demo, clear) show `BusyOverlay` (`AppModel.busy`, page status as detail; the
+  backup ZIP is built off the main thread) and end with a `ToastView` (`showToast`; share sheets report saved/cancelled).
   Sync Cancel: `PolarWatch.disconnect()` ends pending waits; the button resets at once. The Sync/Cancel button,
   progress/result bar, log sheet and first-sync help are one modifier, `.syncControls()` (`Views/SyncControls.swift`),
   on every screen (tabs with `logButton: true`, plus Settings, Routes, Training zones).

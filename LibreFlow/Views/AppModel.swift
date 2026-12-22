@@ -8,6 +8,11 @@ final class AppModel: NSObject, ObservableObject, WKScriptMessageHandler, WKNavi
     @Published var stravaTarget: StravaTarget?
     @Published var planToWatch = false
     @Published var shareURL: ShareItem?
+    /// A slow action in progress (backup, import, …): shown as a covering progress overlay
+    @Published var busy: String?
+    /// Short confirmation after an action, shown for a few seconds
+    @Published var toast: String?
+    private var toastTask: Task<Void, Never>?
     @Published var tab = 0
     /// Settings › Strava: show the To Strava button on runs (off by default)
     @Published var stravaEnabled = UserDefaults.standard.bool(forKey: "stravaEnabled") {
@@ -25,7 +30,30 @@ final class AppModel: NSObject, ObservableObject, WKScriptMessageHandler, WKNavi
     private var pageReady = false
 
     struct StravaTarget: Identifiable { let id: String; var toStrava = false }
-    struct ShareItem: Identifiable { let id = UUID(); let url: URL }
+    struct ShareItem: Identifiable {
+        let id = UUID(); let url: URL
+        var what: String? = nil   // "Backup", "CSV file": confirmation after the share sheet closes
+    }
+
+    func showToast(_ text: String) {
+        toast = text
+        toastTask?.cancel()
+        toastTask = Task { try? await Task.sleep(for: .seconds(4)); if !Task.isCancelled { toast = nil } }
+    }
+    /// Called when a share sheet closes: confirm whether the file was saved or sent.
+    func shared(_ item: ShareItem, completed: Bool) {
+        guard let what = item.what else { return }
+        showToast(completed ? "\(what) saved." : "\(what) not saved (cancelled).")
+    }
+    /// Run a page command behind the progress overlay.
+    func run(_ cmd: String, busy text: String) async {
+        busy = text
+        await pageCommand(cmd)
+        if cmd != "backup" { busy = nil }   // the backup clears it when the ZIP is ready (or fails)
+        else {
+            Task { try? await Task.sleep(for: .seconds(120)); if busy == text { busy = nil } }   // safety net
+        }
+    }
 
     /// A pair of shoes as kept by the analysis page (window.appShoes / appSaveShoe / appDeleteShoe).
     struct Shoe: Identifiable, Equatable {
@@ -164,15 +192,25 @@ final class AppModel: NSObject, ObservableObject, WKScriptMessageHandler, WKNavi
             store.clearRaw()
         case "backup":
             let name = (m["name"] as? String ?? "libreflow-backup").replacingOccurrences(of: "/", with: "-")
-            if let zip = store.makeBackupZip(name: name, summary: m["text"] as? String ?? "") {
-                shareURL = ShareItem(url: zip)
-                pageStatus = "Backup made: \(zip.lastPathComponent)"
-            } else { pageStatus = "Could not make the backup." }
+            let summary = m["text"] as? String ?? "", store = self.store
+            busy = "Making backup…"
+            Task {
+                let zip = await Task.detached { store.makeBackupZip(name: name, summary: summary) }.value   // keeps the progress overlay moving
+                busy = nil
+                if let zip {
+                    let mb = ((try? zip.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) / 1_000_000
+                    pageStatus = "Backup made: \(zip.lastPathComponent) (\(max(mb, 1)) MB)."
+                    shareURL = ShareItem(url: zip, what: "Backup")
+                } else {
+                    pageStatus = "Could not make the backup."
+                    showToast("Could not make the backup.")
+                }
+            }
         case "share":
             let name = (m["name"] as? String ?? "export.txt").replacingOccurrences(of: "/", with: "-")
             let url = FileManager.default.temporaryDirectory.appendingPathComponent(name)
             try? (m["text"] as? String ?? "").write(to: url, atomically: true, encoding: .utf8)
-            shareURL = ShareItem(url: url)
+            shareURL = ShareItem(url: url, what: name.hasSuffix(".csv") ? "CSV file" : "File")
         case "view":   // the page switched view itself (e.g. a run opened from All Runs)
             if let t = ["run": 0, "trends": 1, "runs": 2, "plan": 4][m["view"] as? String ?? ""], t != tab { tab = t }
         case "status":
@@ -324,6 +362,9 @@ final class AppModel: NSObject, ObservableObject, WKScriptMessageHandler, WKNavi
     }
     /// Import files picked in Settings (backup / training-session JSON / Polar or Strava export ZIP).
     func importFiles(_ urls: [URL]) async {
+        busy = urls.count == 1 ? "Importing \(urls[0].lastPathComponent)…" : "Importing \(urls.count) files…"
+        pageStatus = ""
+        defer { busy = nil; showToast(pageStatus.isEmpty ? "Import finished." : pageStatus) }
         var texts: [String] = []
         for u in urls {
             let ok = u.startAccessingSecurityScopedResource()
