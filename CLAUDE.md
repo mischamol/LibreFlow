@@ -103,8 +103,9 @@ are in `CLAUDE.local.md`, which is not in git.
 - Strava export import (`importStrava`, page): ZIP with activities.csv (start in UTC "Dec 6, 2026, 8:00:23 AM",
   Elapsed Time, Distance (2nd column = m), Activity Type/Name, Filename) + activities/*.gpx|tcx|fit.gz (gunzip via
   DecompressionStream; regex GPX/TCX parsing, minimal FIT reader for record messages). Strava strips heart rate from
-  all of it. Each activity → training-session JSON (`stravaSession`, 1 s series over recording time, gaps > 60 s =
-  pauses, distance scaled to Strava's total, `source: 'Strava export'` → session `src: 'strava'`). Polar wins:
+  all of it. Each activity → training-session JSON (`stravaSession`, 1 s series over recording time; a gap > 60 s is a
+  pause only when it was covered slower than 1.5 m/s (`STRAVA_STILL`) and Strava's Moving Time < Elapsed Time: old
+  phone apps logged a point every 30–60 s while running, 23 Dec 2026 fix; re-importing the ZIP replaces the activities), distance scaled to Strava's total, `source: 'Strava export'` → session `src: 'strava'`). Polar wins:
   `overlaps()` (start within 2 min or > 50% overlap) skips the Strava one before parsing and again in `dedupe`; a
   deleted Polar activity also hides a Strava one within 3 minutes.
 - Strava: file upload (TCX, manual at strava.com/upload/select) is free; the API (direct upload) needs a paid
@@ -213,7 +214,7 @@ are in `CLAUDE.local.md`, which is not in git.
   Raw data per activity (full 1 s series + GPS route, `rawOf`) is kept apart from the summary: app files
   Documents/raw/<key>.json, browser IndexedDB `libreflow-raw`; backups are ZIPs (libreflow-backup.json + raw/). Route view:
   Leaflet + OpenStreetMap tiles (Leaflet shipped locally in the app; the app's content rule only lets
-  tile.openstreetmap.org through) or, with Show map off, an SVG line. Older/Newer/Export are disabled when they cannot act. Activity chart (`showRun`, `cRun`): heart rate from 0; pace axis from the activity's 5th–95th percentile, both ends on a whole tick step (30 s/1/2/5 min); other sports show speed from 0; stops (< 3 km/h) as in Polar Flow: the line runs down to the x-axis, is absent, and rises from it again. Shoes: brand/model/nickname, "in use since",
+  tile.openstreetmap.org through) or, with Show map off, an SVG line. Older/Newer/Export are disabled when they cannot act. Line charts with a date x-axis get a date tooltip title in `mkChart` (was the raw ms number). Activity chart (`showRun`, `cRun`): heart rate from 0; pace axis from the activity's 5th–95th percentile, both ends on a whole tick step (30 s/1/2/5 min); other sports show speed from 0; stops (< 3 km/h) as in Polar Flow: the line runs down to the x-axis, is absent, and rises from it again. Shoes: brand/model/nickname, "in use since",
   default sports, reminder km (default 400), optional distance before tracking, retire/delete; runs auto-assigned to
   the newest default pair in use that day; one default pair per sport (`saveShoe` takes the sport from other active pairs
   after writing their current auto runs into `assign`, so no past run changes shoes); stored as `gear`/`assign` in the store and backups. No tap/double-tap zoom

@@ -585,6 +585,7 @@ const STRAVA_SPORT = {run: 'RUNNING', 'trail run': 'TRAIL_RUNNING', 'virtual run
   hike: 'HIKING', ride: 'CYCLING', 'virtual ride': 'INDOOR_CYCLING', 'e-bike ride': 'CYCLING', 'mountain bike ride': 'MOUNTAIN_BIKING',
   'gravel ride': 'CYCLING', swim: 'SWIMMING', 'weight training': 'STRENGTH_TRAINING', workout: 'OTHER_INDOOR', yoga: 'BODY_AND_MIND',
   'alpine ski': 'DOWNHILL_SKIING', 'nordic ski': 'CROSS-COUNTRY_SKIING', rowing: 'ROWING'};
+const STRAVA_STILL = 1.5;  // m/s: across a gap, slower than walking counts as standing still
 const STRAVA_PAUSE = 60;   // s without a track point: the recording was paused (a stop with the watch running keeps logging)
 
 function parseCsv(text){
@@ -690,11 +691,15 @@ function stravaSession(row, pts){
   const ex = j.exercises[0];
   if (row.cad) ex.cadence = {avg: row.cad};
   if (pts.length < 10){ j.duration = `PT${row.elapsed}S`; return j; }
-  // recording time: wall clock minus gaps of more than STRAVA_PAUSE s (pauses, as in the watch's pause_times)
+  // recording time: wall clock minus pauses (as in the watch's pause_times). A pause is a gap of more than STRAVA_PAUSE s
+  // without a track point in which you hardly moved; old phone apps logged a point only every 30–60 s while you ran on,
+  // so a gap covered at running speed is no pause. When Strava's moving time equals the elapsed time there were none.
+  const noPauses = row.moving > 0 && row.elapsed > 0 && row.moving >= row.elapsed - 5;
   const t0 = pts[0].t, rec = [0], pauses = [];
   for (let k = 1; k < pts.length; k++){
-    const gap = (pts[k].t - pts[k-1].t) / 1000;
-    if (gap > STRAVA_PAUSE){ pauses.push([+rec[k-1].toFixed(3), +gap.toFixed(3)]); rec.push(rec[k-1]); }
+    const gap = (pts[k].t - pts[k-1].t) / 1000, a = pts[k-1], b = pts[k];
+    const moved = a.lat != null && b.lat != null && hav(a, b) / gap > STRAVA_STILL;
+    if (gap > STRAVA_PAUSE && !noPauses && !moved){ pauses.push([+rec[k-1].toFixed(3), +gap.toFixed(3)]); rec.push(rec[k-1]); }
     else rec.push(rec[k-1] + gap);
   }
   // distance along the track (TCX/FIT give it; GPX: from the positions, not across a pause), scaled to Strava's total
@@ -728,18 +733,18 @@ function stravaSession(row, pts){
 async function gunzip(u8){
   return new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
 }
-// rows of activities.csv -> [{id, date, name, sport, dist m, elapsed s, gain, kcal, cad, file}]
+// rows of activities.csv -> [{id, date, name, sport, dist m, elapsed s, moving s, gain, kcal, cad, file}]
 function stravaRows(csv){
   const rows = parseCsv(csv), h = rows[0] || [], col = (name, k = 0) => h.reduce((a, x, i) => x === name ? [...a, i] : a, [])[k] ?? -1;
   const c = {id: col('Activity ID'), date: col('Activity Date'), name: col('Activity Name'), type: col('Activity Type'),
-    el: col('Elapsed Time'), d1: col('Distance'), d2: col('Distance', 1), gain: col('Elevation Gain'), kcal: col('Calories'),
+    el: col('Elapsed Time'), mv: col('Moving Time'), d1: col('Distance'), d2: col('Distance', 1), gain: col('Elevation Gain'), kcal: col('Calories'),
     cad: col('Average Cadence'), file: col('Filename')};
   if (c.id < 0 || c.date < 0) return null;
   return rows.slice(1).filter(r => r.length > 3 && r[c.id]).map(r => {
     const type = (r[c.type] || '').trim(), d2 = num(r[c.d2]), d1 = num(r[c.d1]);
     return {id: r[c.id], date: r[c.date], name: (r[c.name] || '').trim(),
       sport: STRAVA_SPORT[type.toLowerCase()] || type.toUpperCase().replace(/\W+/g, '_') || 'OTHER',
-      dist: d2 ?? (d1 != null ? d1 * 1000 : 0), elapsed: num(r[c.el]) || 0, gain: r[c.gain], kcal: r[c.kcal],
+      dist: d2 ?? (d1 != null ? d1 * 1000 : 0), elapsed: num(r[c.el]) || 0, moving: num(r[c.mv]), gain: r[c.gain], kcal: r[c.kcal],
       cad: num(r[c.cad]), file: r[c.file] || ''};
   });
 }
@@ -1401,6 +1406,11 @@ function mkChart(id, cfg){
   Chart.defaults.color = ink; Chart.defaults.borderColor = line;
   Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
   cfg.options = Object.assign({responsive:true, maintainAspectRatio:false, interaction:{mode:'index', intersect:false}, plugins:{legend:{display:false}}}, cfg.options||{});
+  // line charts over time (x = ms since 1970): show the date as the tooltip title, not the raw number
+  if (cfg.type === 'line' && cfg.options.scales?.x?.type === 'linear'){
+    const pl = cfg.options.plugins = {...cfg.options.plugins}, tt = pl.tooltip = {...pl.tooltip}, cb = tt.callbacks = {...tt.callbacks};
+    if (!cb.title) cb.title = c => { const x = c[0]?.parsed?.x; return x > 1e11 ? new Date(x).toLocaleDateString('en-GB', {day:'numeric', month:'short', year:'numeric'}) : (c[0]?.label ?? ''); };
+  }
   charts[id] = new Chart(document.getElementById(id), cfg);
 }
 const ymd = d => d.toLocaleDateString('en-GB',{month:'short', year:'2-digit'});
