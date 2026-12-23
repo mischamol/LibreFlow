@@ -38,7 +38,8 @@ are in `CLAUDE.local.md`, which is not in git.
 - Pauses: `SAMPLES.GZB` field 30 `pause_times` {1 start, 2 duration} (PbDuration); start counts recording time (= sample
   index × interval, ~1 sample lost per pause), no samples while paused; BASE duration (field 2) excludes pauses and the
   last pause starts there (the stop). Both decoders emit `samples.pauses` [[start, dur]]; the Flow export has `exercise.pauseTimes`
-  {startTime, endTime} in the same recording-time frame (`flowPauses`; stopTime − startTime = duration without pauses); best efforts add the pause time (`deepMetrics`); `sessionFormat` 4 re-decodes watch trainings once so existing records are recomputed.
+  {startTime, endTime} in the same recording-time frame (`flowPauses`; stopTime − startTime = duration without pauses); best efforts add the pause time (`deepMetrics`), and so does Records › Fastest avg pace (`deep.pz` = pause seconds
+  before the stop, `pauseTotal`; older records get it once from the raw data via `backfillPauses` at start); `sessionFormat` 4 re-decodes watch trainings once so existing records are recomputed.
 - Max speed (Flow's "max pace"): `00/STATS.BPB` field 2 {1 avg, 2 max} km/h; Flow `statistics SPEED max`.
 - Favorites (read-only research, 23 Nov 2026): `/U/0/FAV/<nn>/TST.BPB` = `PbTrainingSessionTarget` (cmaion
   `training_session_target.proto`: 2 name, 6 exercise_target {1 type, 2 sport, 4 phases, 5 route id}) and `ID.BPB` =

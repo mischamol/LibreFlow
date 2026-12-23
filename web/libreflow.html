@@ -507,6 +507,8 @@ function seriesOf(ex){
   return null;
 }
 
+// total seconds of the pauses [start, duration] that begin before the end of the recording (n samples of iv s)
+const pauseTotal = (P, n, iv) => Math.round((Array.isArray(P) ? P : []).reduce((a, [st, du]) => a + (du > 0 && st >= 0 && st < (n - 1) * iv - 0.5 ? du : 0), 0));
 const HB0 = 60, HBW = 2, HBN = 75;   // HR histogram: 2-bpm bins from 60 to 210
 function deepMetrics(S, isRun){
   const n = Math.max(S.hr?.length || 0, S.v?.length || 0), iv = S.iv;
@@ -535,6 +537,8 @@ function deepMetrics(S, isRun){
     const e1 = ef(steady.slice(0, half)), e2 = ef(steady.slice(half));
     d.dec = +((e1 - e2)/e1*100).toFixed(1);
   }
+  // pause time inside the activity (the watch's last pause starts at the stop and is left out): for paces on the clock
+  d.pz = pauseTotal(S.pauses, n, iv);
   // best efforts within the run
   if (dist && dist[n-1] >= 1000){
     d.best = {};
@@ -984,6 +988,27 @@ function start(sessions){
   $('#settingsCard').classList.remove('hidden');
   refresh();
   if (!APP) $('#kpis').scrollIntoView({behavior:'smooth'});
+  if (!isDemo) backfillPauses();
+}
+// Activities imported before the pause total was kept (deep.pz): read it once from the stored raw data.
+let backfilling = false;
+async function backfillPauses(){
+  if (backfilling) return;
+  const todo = ALL.filter(s => s.deep && s.deep.pz == null);
+  if (!todo.length) return;
+  backfilling = true;
+  let changed = 0;
+  for (const s of todo){
+    const raw = await RAW.get(sessionKey(s));
+    if (isDemo || !ALL.includes(s)) continue;
+    const n = Math.max(raw?.hr?.length || 0, raw?.speed?.length || 0, raw?.distance?.length || 0);
+    s.deep.pz = raw ? pauseTotal(raw.pauses, n, raw.iv || 1) : 0;
+    if (s.deep.pz) changed++;
+  }
+  backfilling = false;
+  if (isDemo) return;
+  saveStore();
+  if (changed) refresh();
 }
 
 function estimateHrMax(runs){
@@ -1473,17 +1498,19 @@ function renderPred(A){
 function renderRecords(A){
   const r = A.runs, best = (list, f) => list.reduce((a,x) => !a || f(x) > f(a) ? x : a, null);
   const longest = best(r, x => x.km);
-  const fast = d => best(r.filter(x => isRunSport(x.sport) && x.km >= d && okPace(x)), x => -x.pace);
+  // fastest average pace on the clock: pauses count, like the best efforts
+  const clock = x => (x.sec + (x.deep?.pz || 0)) / x.km;
+  const fast = d => best(r.filter(x => isRunSport(x.sport) && x.km >= d && okPace(x)), x => -clock(x));
   const bw = best(A.weeks, w => w.km);
   const by = Object.entries(A.years).sort((a,b)=>b[1].km-a[1].km)[0];
   const rows = [
     [`Longest ${noun(false)}`, longest && `${fmtNum(longest.km,1)} km – ${fmtDate(longest.date)}`],
-    ...(HAS_RUN ? [[5,'≥ 5 km'],[10,'≥ 10 km'],[21,'≥ 21 km']] : []).map(([d,l]) => { const x = fast(d); return [`Fastest avg pace ${l}`, x && `${fmtPace(x.pace)} /km (${fmtNum(x.km,1)} km, ${fmtDate(x.date)})`]; }),
+    ...(HAS_RUN ? [[5,'≥ 5 km'],[10,'≥ 10 km'],[21,'≥ 21 km']] : []).map(([d,l]) => { const x = fast(d); return [`Fastest avg pace ${l}`, x && `${fmtPace(clock(x))} /km (${fmtNum(x.km,1)} km, ${fmtDate(x.date)})`]; }),
     ['Biggest week', bw && `${fmtNum(bw.km,1)} km – week of ${fmtDate(bw.start)}`],
     ['Best year', by && `${by[0]}: ${fmtNum(by[1].km)} km in ${by[1].n} ${by[1].n === 1 ? noun(false) : noun(true)}`],
     ['Highest VDOT ever', HAS_RUN && A.quarters.length && (q => `${fmtNum(q.vdot,1)} (${q.k})`)(best(A.quarters, q => q.vdot))],
   ];
-  $('#recHint').textContent = `Based on whole ${noun(true)}.`;
+  $('#recHint').textContent = `Based on whole ${noun(true)}; average paces include pauses, as the best efforts do.`;
   $('#records').innerHTML = `<table>${rows.filter(([a,b]) => b || !/VDOT/.test(a)).map(([a,b]) => `<tr><td>${a}</td><td>${b || '–'}</td></tr>`).join('')}</table>`;
 }
 
